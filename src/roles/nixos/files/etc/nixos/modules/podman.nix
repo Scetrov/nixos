@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 {
   virtualisation = {
@@ -33,6 +38,44 @@
       ];
     };
     oci-containers.backend = "podman";
+  };
+
+  # virtualisation.podman.autoPrune only prunes rootful storage. Prune
+  # scetrov's rootless Podman images/containers older than 7 days while leaving
+  # volumes and other service users (e.g. forgejo-runner) untouched.
+  systemd.user.timers.podman-user-prune = {
+    wantedBy = [ "timers.target" ];
+    unitConfig = {
+      ConditionUser = "scetrov";
+      ConditionPathExists = "%h/.local/share/containers";
+    };
+    timerConfig = {
+      OnCalendar = "weekly";
+      Persistent = true;
+      RandomizedDelaySec = "30m";
+    };
+  };
+
+  systemd.user.services.podman-user-prune = {
+    description = "Prune unused rootless Podman images and stopped containers";
+    unitConfig = {
+      ConditionUser = "scetrov";
+      ConditionPathExists = "%h/.local/share/containers";
+    };
+    environment = {
+      PATH = lib.mkForce "/run/wrappers/bin:${
+        lib.makeBinPath [
+          pkgs.podman
+          pkgs.coreutils
+          pkgs.crun
+          pkgs.fuse-overlayfs
+        ]
+      }";
+    };
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.podman}/bin/podman system prune -af --filter until=168h";
+    };
   };
 
   environment.systemPackages = [ pkgs.crun ];
