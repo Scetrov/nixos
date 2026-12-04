@@ -59,7 +59,6 @@ in
     packages = with pkgs; [
       charles
       discord
-      unstable.jetbrains.rider
       nerd-fonts.fira-code
       sqlite
       unstable.antigravity-hub
