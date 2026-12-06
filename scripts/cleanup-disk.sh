@@ -18,7 +18,7 @@ Options:
                      Nix GC + optimise, stale /tmp dirs, JetBrains leftovers,
                      rebuildable package/build caches, coredumps, journald).
                      Skips optional items (validation dirs, toolchains,
-                     nixpkgs, sui-debug, and Podman volumes).
+                     nixpkgs, sui-debug, Podman build containers, and Podman volumes).
   --include-volumes  When used with --safe, also prune unused Podman volumes.
   -h, --help         Show this help message.
 EOF
@@ -136,7 +136,18 @@ echo "=== 1. Rootless Podman ==="
 if command -v podman >/dev/null 2>&1; then
   podman system df || true
   if confirm "Prune all unused rootless Podman images and stopped containers?" safe; then
-    run_cmd podman system prune -af
+    prune_args=(-af)
+    ext_build_count="$({ podman ps -a --external --format '{{.State}} {{.Command}}' 2>/dev/null || true; } | awk '$1 == "storage" && $2 == "buildah" { n++ } END { print n + 0 }')"
+    if [[ "$ext_build_count" -gt 0 ]]; then
+      echo "Found ${ext_build_count} leftover external Podman/Buildah build container(s) that may pin unused images."
+      if confirm "Also remove leftover Podman/Buildah build containers (--build; only when no build is running)?" optional; then
+        prune_args+=(--build)
+      fi
+    fi
+    if ! run_cmd podman system prune "${prune_args[@]}"; then
+      echo "    [warn] podman system prune reported errors (often images pinned by external buildah containers)." >&2
+      echo "    [warn] Inspect with 'podman ps -a --external' or rerun interactively; continuing cleanup." >&2
+    fi
   fi
 
   vol_tier="optional"
@@ -144,7 +155,9 @@ if command -v podman >/dev/null 2>&1; then
     vol_tier="safe"
   fi
   if confirm "Prune unused rootless Podman volumes (reapers-*, anonymous volumes)?" "$vol_tier"; then
-    run_cmd podman volume prune -f
+    if ! run_cmd podman volume prune -f; then
+      echo "    [warn] podman volume prune reported errors; continuing cleanup." >&2
+    fi
   fi
 else
   echo "podman not found; skipping."
