@@ -3,7 +3,9 @@
 
 - name: Include Nix Channel tasks
   ansible.builtin.include_tasks: channel.yml
-  when: not (nixos_miniflux_only | bool) and not (nixos_immich_only | bool) and not (nixos_forgejo_only | bool) and not (nixos_filebrowser_only | bool) and not (nixos_penpot_only | bool)
+  when:
+    - nixos_refresh_channels | default(true) | bool
+    - not (nixos_miniflux_only | bool) and not (nixos_immich_only | bool) and not (nixos_forgejo_only | bool) and not (nixos_filebrowser_only | bool) and not (nixos_penpot_only | bool)
 
 # sync.yml recursively deploys files/etc/nixos/, so new modules such as
 # modules/authentik.nix are copied without adding another include task here.

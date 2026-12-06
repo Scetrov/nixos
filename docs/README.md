@@ -38,6 +38,7 @@ they are not fresh health checks or certification of untested clients.
   targeted deployment and client enrollment.
 - [Maintenance](maintenance.md): dependency integrity/release policy, stateful
   upgrades and retained recovery assets, declarative Rust/Cargo tooling.
+- [Sui maintenance](sui-maintenance.md): pinned discovery-only timer on Habiki.
 - [Frontier cycle recovery](frontier-indexer-cycle-recovery.md) and
   [follow-ups](frontier-indexer-follow-ups.md): release contracts, monotonic
   schema reset, ingestion concurrency and chain-head probe gap.

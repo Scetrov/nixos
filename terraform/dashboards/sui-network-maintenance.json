@@ -1,0 +1,158 @@
+{
+  "uid": "sui-network-maintenance",
+  "title": "Sui network maintenance",
+  "description": "Official Sui release discovery by lane. A fresh unchanged upstream head does not indicate stale discovery.",
+  "tags": [
+    "sui",
+    "release"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5m",
+  "time": {
+    "from": "now-12h",
+    "to": "now"
+  },
+  "links": [
+    {
+      "type": "link",
+      "title": "Hosted rebuild evidence",
+      "url": "https://github.com/Scetrov/sui-move-builder/actions",
+      "targetBlank": true
+    }
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Release discovery by lane",
+      "description": "Upstream release and discovery freshness. Inspect the canary service journal for local evidence.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "mimir"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sui_canary_lane_info",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "expr": "time() - sui_canary_last_discovery_timestamp_seconds",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "lane",
+            "mode": "outerTabular"
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "includeByName": {
+              "lane": true,
+              "observed": true,
+              "discovery": true,
+              "Value #B": true
+            },
+            "indexByName": {
+              "lane": 0,
+              "observed": 1,
+              "discovery": 2,
+              "Value #B": 3
+            },
+            "renameByName": {
+              "lane": "Lane",
+              "observed": "Upstream head",
+              "discovery": "Discovery",
+              "Value #B": "Discovery age"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No evidence"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Discovery age"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 21600
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Upstream head"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Official Sui release",
+                    "url": "https://github.com/MystenLabs/sui/releases/tag/${__value.raw}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Lane",
+            "desc": false
+          }
+        ]
+      }
+    }
+  ]
+}

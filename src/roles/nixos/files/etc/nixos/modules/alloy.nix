@@ -138,6 +138,13 @@
       }
 
       rule {
+        source_labels = ["__journal__systemd_unit"]
+        regex         = "sui-maintenance(-(signer|pusher)-check)?\\.service"
+        replacement   = "sui-maintenance"
+        target_label  = "service"
+      }
+
+      rule {
         source_labels = ["__journal_syslog_identifier"]
         target_label  = "syslog_identifier"
       }
@@ -219,6 +226,22 @@
         scrape_interval = "60s"
       }
     ''}
+
+    ${lib.optionalString
+      (
+        (config.scetrov.services.sui-maintenance.enable or false)
+        && (config.scetrov.services.sui-maintenance.enableMonitoring or false)
+      )
+      ''
+        // Habiki Prometheus scrapes this loopback endpoint to evaluate alert rules.
+        prometheus.exporter.unix "sui_maintenance" {
+          set_collectors = ["textfile"]
+          textfile {
+            directory = "/var/lib/sui-maintenance-metrics"
+          }
+        }
+      ''
+    }
 
     prometheus.scrape "local" {
       targets    = prometheus.exporter.unix.local.targets

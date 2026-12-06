@@ -143,6 +143,12 @@ resource "grafana_dashboard" "github_repository_health" {
   overwrite   = true
 }
 
+resource "grafana_dashboard" "sui_network_maintenance" {
+  folder      = grafana_folder.operations_services.uid
+  config_json = file("${local.grafana_portal.source_root}/sui-network-maintenance.json")
+  overwrite   = true
+}
+
 resource "grafana_dashboard" "oncall_service" {
   folder      = grafana_folder.operations_services.uid
   config_json = file("${local.grafana_portal.source_root}/oncall-service.json")

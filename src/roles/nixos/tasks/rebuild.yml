@@ -41,6 +41,21 @@
 - debug:
     var: clean_nixos_label
 
+# Build with the switch's label and configured channels while the old writer is still up.
+- name: Prebuild NixOS system before stopping live services
+  become: true
+  environment:
+    NIXOS_LABEL: "{{ clean_nixos_label }}"
+  ansible.builtin.command:
+    argv:
+      - nix-build
+      - <nixpkgs/nixos>
+      - --attr
+      - config.system.build.toplevel
+      - --no-out-link
+  changed_when: false
+  when: nixos_prebuild_before_switch | default(false) | bool
+
 # Stop the already-running old writer before switch can start the new reset unit.
 # Reset also refuses to proceed if a writer survived this managed shutdown.
 - name: Gather service state before Frontier Indexer transition

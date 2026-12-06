@@ -22,6 +22,7 @@
     ./modules/oncall.nix
     ./modules/pyroscope.nix
     ./modules/prometheus.nix
+    ./modules/sui-maintenance.nix
     ./modules/project-zomboid.nix
     ./modules/tempo.nix
     ./modules/hermes.nix
@@ -71,6 +72,12 @@
     owner = if config.services.hermes-webui.rootless then config.services.hermes-webui.user else "root";
   };
 
+  scetrov.services.sui-maintenance = {
+    enable = true;
+    enableMonitoring = true;
+    revision = "998886e4c589a28b7a7c70e910d3f3cde819e9a0";
+    hash = "sha256-ba3ttKPMP9N9xIYv/mjms34ZKfK4gHfBGsEZt1pBH8Q=";
+  };
   scetrov.services.authentik.enable = true;
   scetrov.services.filebrowser.enable = true;
   scetrov.services.miniflux.enable = true;
