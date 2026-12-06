@@ -110,7 +110,8 @@ in
         groups = lib.optional cfg.enable {
           orgId = 1;
           name = "Miniflux availability";
-          folder = "Operations / Services";
+          # Grafana file provisioning treats an unescaped slash as a folder separator.
+          folder = "Operations \\/ Services";
           interval = "60s";
           rules = [
             {

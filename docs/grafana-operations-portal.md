@@ -12,7 +12,9 @@ The Grafana operations portal is managed declaratively from source control.
 ## Folder Structure
 
 - `Operations / Platform`: shared entrypoints and fleet-wide health dashboards.
-- `Operations / Services`: per-service dashboards and deep links.
+- `Operations / Services` (`ops-services`): per-service dashboards, deep links, and the Miniflux and Filebrowser availability alerts.
+
+These are flat folders whose titles contain a literal slash. For Grafana file-provisioned alert rules, use `folder = "Operations \\/ Services";` in Nix so Grafana receives `Operations \/ Services` rather than interpreting the slash as a nested folder path.
 
 ## Naming And UID Rules
 
