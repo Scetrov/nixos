@@ -1,0 +1,109 @@
+---
+- name: Connect Habiki Grafana to its local OnCall engine
+  hosts: habiki
+  gather_facts: false
+  vars_files:
+    - secrets.yml
+  vars:
+    grafana_url: https://metrics.net.scetrov.live/grafana
+    # Existing Grafana listener, via the host side of Habiki's Podman bridge.
+    grafana_callback_url: http://10.88.0.1:3005
+    oncall_engine_url: http://127.0.0.1:18080
+    plugin_path: /api/plugins/grafana-oncall-app
+  module_defaults:
+    ansible.builtin.uri:
+      headers:
+        Authorization: "Bearer {{ grafana_admin_token }}"
+      unredirected_headers: [Authorization]
+      follow_redirects: none
+      timeout: 30
+  tasks:
+    - name: Wait for the loopback engine's plugin health endpoint
+      ansible.builtin.uri:
+        url: "{{ oncall_engine_url }}/api/internal/v1/health/"
+        # Do not forward the Grafana administrator credential to the engine probe.
+        headers:
+          Authorization: ""
+      register: oncall_engine_health
+      retries: 12
+      delay: 5
+      until: oncall_engine_health.status == 200
+      no_log: true
+
+    - name: Read the Grafana OnCall plugin settings
+      ansible.builtin.uri:
+        url: "{{ grafana_url }}{{ plugin_path }}/settings"
+      register: oncall_settings
+      no_log: true
+
+    - name: Refuse to replace an existing connection to another engine
+      ansible.builtin.assert:
+        that:
+          - oncall_settings.json.enabled
+          - (oncall_settings.json.jsonData.onCallApiUrl | default('')) in ['', oncall_engine_url]
+        fail_msg: Grafana OnCall is disabled or already has a different engine URL.
+
+    - name: Configure the loopback engine and its private Grafana callback
+      ansible.builtin.uri:
+        url: "{{ grafana_url }}{{ plugin_path }}/settings"
+        method: POST
+        body_format: json
+        body:
+          enabled: true
+          jsonData:
+            onCallApiUrl: "{{ oncall_engine_url }}"
+            # v1.16.11 SELF_HOSTED_SETTINGS IDs; not the Grafana org ID.
+            orgId: 100
+            stackId: 5
+            license: OpenSource
+            # OSS 1.16.11 strips the trailing slash then drops any subpath in urljoin.
+            grafanaUrl: "{{ grafana_callback_url }}"
+      register: oncall_settings_update
+      when: >-
+        (oncall_settings.json.jsonData.onCallApiUrl | default('')) != oncall_engine_url or
+        (oncall_settings.json.jsonData.grafanaUrl | default('')) != grafana_callback_url
+      no_log: true
+
+    - name: Register Grafana org 1 with OnCall using the Grafana-managed plugin identity
+      ansible.builtin.uri:
+        url: "{{ grafana_url }}{{ plugin_path }}/resources/plugin/install"
+        method: POST
+        body_format: json
+        body: {}
+      register: oncall_install
+      retries: 4
+      delay: 5
+      until:
+        - oncall_install.status == 200
+        - not (oncall_install.json.onCallError | default({}))
+      when: not (oncall_settings.json.secureJsonFields.onCallApiToken | default(false))
+      no_log: true
+
+    - name: Sync an updated callback without rotating the engine credential
+      ansible.builtin.uri:
+        url: "{{ grafana_url }}{{ plugin_path }}/resources/plugin/sync?wait=true&force=true"
+        method: POST
+        body_format: json
+        body: {}
+      when:
+        - oncall_settings.json.secureJsonFields.onCallApiToken | default(false)
+        - oncall_settings_update is not skipped
+      no_log: true
+
+    - name: Verify the local plugin registration was saved
+      ansible.builtin.uri:
+        url: "{{ grafana_url }}{{ plugin_path }}/settings"
+      register: oncall_registered
+      no_log: true
+
+    - name: Require the stored engine credential before further provisioning
+      ansible.builtin.assert:
+        that: oncall_registered.json.secureJsonFields.onCallApiToken | default(false)
+        fail_msg: Grafana has not saved the credential issued by the local OnCall engine.
+
+    - name: Verify that the native OSS API can authenticate through the private Grafana callback
+      ansible.builtin.uri:
+        url: "{{ oncall_engine_url }}/api/v1/integrations/"
+        headers:
+          Authorization: "{{ grafana_admin_token }}"
+      no_log: true

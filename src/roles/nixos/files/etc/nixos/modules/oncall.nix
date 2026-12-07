@@ -101,7 +101,6 @@ in
       CELERY_WORKER_QUEUE=default,critical,long,slack,telegram,mattermost,webhook,retry,celery,grafana
       CELERY_WORKER_CONCURRENCY=1
       CELERY_WORKER_MAX_TASKS_PER_CHILD=100
-      CELERY_WORKER_SHUTDOWN_INTERVAL=65m
       CELERY_WORKER_BEAT_ENABLED=True
       GRAFANA_API_URL=http://host.containers.internal:3005
       GRAFANA_API_KEY=$grafana_api_key
@@ -149,6 +148,7 @@ in
   };
 
   systemd.services.podman-oncall-celery = {
+    partOf = [ "oncall-prepare-env.service" ];
     after = [
       "oncall-migrate.service"
       "oncall-prepare-env.service"

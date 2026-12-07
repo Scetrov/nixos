@@ -1,0 +1,146 @@
+---
+- name: Exercise the actual Habiki Sui shadow rule and its local OnCall route
+  hosts: habiki
+  become: true
+  gather_facts: false
+  vars:
+    drill_file: /var/lib/sui-maintenance-shadow-metrics/oncall-drill.prom
+    drill_sql_prefix:
+      - podman
+      - exec
+      - -e
+      - PGOPTIONS=-c default_transaction_read_only=on
+      - oncall-postgres
+      - psql
+      - -XAt
+      - -v
+      - ON_ERROR_STOP=1
+      - -U
+      - oncall
+      - -d
+      - oncall
+      - -c
+  tasks:
+    - name: Require deliberate activation of a firing and a resolution notification
+      ansible.builtin.assert:
+        that: sui_shadow_drill_confirm | default(false) | bool
+        fail_msg: Set sui_shadow_drill_confirm=true only when one Discord firing and resolution are approved.
+
+    - name: Check that an armed trial is available and no drill is already staged
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/nixos/sui-shadow-inputs/trial.json
+        - "{{ drill_file }}"
+      register: drill_paths
+
+    - name: Reject a missing trial or an existing drill fixture
+      ansible.builtin.assert:
+        that:
+          - drill_paths.results[0].stat.isreg | default(false)
+          - not drill_paths.results[1].stat.exists
+
+    - name: Load trial mode without changing the approval artifacts
+      ansible.builtin.slurp:
+        src: /etc/nixos/sui-shadow-inputs/trial.json
+      register: drill_trial
+      no_log: true
+
+    - name: Require the armed trial and shadow scrape, not discovery-only mode
+      ansible.builtin.assert:
+        that:
+          - (drill_trial.content | b64decode | from_json).enable
+          - (drill_trial.content | b64decode | from_json).arm
+
+    - name: Record the starting group ID before publishing the fixture
+      ansible.builtin.command:
+        argv: "{{ drill_sql_prefix + ['SELECT coalesce(max(id),0) FROM alerts_alertgroup'] }}"
+      register: drill_baseline
+      changed_when: false
+      check_mode: false
+
+    - name: Read Habiki's Unix epoch for a timezone-independent ten-minute deadline
+      ansible.builtin.command:
+        argv: [date, +%s]
+      register: drill_clock
+      changed_when: false
+      check_mode: false
+
+    - name: Set a ten-minute upper bound in case the controller is interrupted
+      ansible.builtin.set_fact:
+        drill_valid_until: "{{ drill_clock.stdout | int + 600 }}"
+
+    - name: Drive both outcomes through the existing Alloy shadow scrape
+      when: not ansible_check_mode
+      block:
+        - name: Publish an isolated blocked testnet sample
+          ansible.builtin.copy:
+            dest: "{{ drill_file }}"
+            owner: root
+            group: alloy
+            mode: '0640'
+            content: |
+              # TYPE sui_shadow_canary_lane_info gauge
+              sui_shadow_canary_lane_info{lane="testnet",outcome="blocked",drill="true"} 1
+              # TYPE sui_shadow_canary_drill_valid_until_seconds gauge
+              sui_shadow_canary_drill_valid_until_seconds{drill="true"} {{ drill_valid_until }}
+
+        - name: Wait for a new drill group and Discord to accept its firing notification
+          vars:
+            drill_query: >-
+              SELECT g.id FROM alerts_alertgroup g
+              JOIN alerts_alertreceivechannel c ON c.id=g.channel_id
+              JOIN alerts_alert a ON a.group_id=g.id AND a.is_the_first_alert_in_group
+              JOIN webhooks_webhookresponse r ON r.alert_group_id=g.id
+              JOIN webhooks_webhook w ON w.id=r.webhook_id
+              WHERE c.verbal_name='Habiki Sui shadow' AND g.id>{{ drill_baseline.stdout | int }}
+              AND a.raw_request_data::text ~ '"drill"[[:space:]]*:[[:space:]]*"true"'
+              AND NOT g.resolved AND w.name='Sui shadow firing to Scetrov Discord'
+              AND r.status_code::text ~ '^2[0-9][0-9]$' ORDER BY g.id DESC LIMIT 1
+          ansible.builtin.command:
+            argv: "{{ drill_sql_prefix + [drill_query] }}"
+          register: drill_firing
+          changed_when: false
+          retries: 24
+          delay: 10
+          until: drill_firing.rc == 0 and drill_firing.stdout is match('^[1-9][0-9]*$')
+
+        - name: Publish a healthy sample with the same drill identity
+          ansible.builtin.copy:
+            dest: "{{ drill_file }}"
+            owner: root
+            group: alloy
+            mode: '0640'
+            content: |
+              # TYPE sui_shadow_canary_lane_info gauge
+              sui_shadow_canary_lane_info{lane="testnet",outcome="green",drill="true"} 1
+              # TYPE sui_shadow_canary_drill_valid_until_seconds gauge
+              sui_shadow_canary_drill_valid_until_seconds{drill="true"} {{ drill_valid_until }}
+
+        - name: Wait for the source to resolve the same group and Discord to accept the resolution notification
+          vars:
+            drill_query: >-
+              SELECT g.public_primary_key FROM alerts_alertgroup g
+              JOIN alerts_alert a ON a.group_id=g.id AND a.is_resolve_signal
+              JOIN webhooks_webhookresponse r ON r.alert_group_id=g.id
+              JOIN webhooks_webhook w ON w.id=r.webhook_id
+              WHERE g.id={{ drill_firing.stdout | int }} AND g.resolved AND g.resolved_by=0
+              AND a.raw_request_data::text ~ '"status"[[:space:]]*:[[:space:]]*"resolved"'
+              AND w.name='Sui shadow resolved to Scetrov Discord'
+              AND r.status_code::text ~ '^2[0-9][0-9]$' LIMIT 1
+          ansible.builtin.command:
+            argv: "{{ drill_sql_prefix + [drill_query] }}"
+          register: drill_resolved
+          changed_when: false
+          retries: 24
+          delay: 10
+          until: drill_resolved.rc == 0 and drill_resolved.stdout | length > 0
+
+        - name: Report the verified group without printing webhook URLs or payloads
+          ansible.builtin.debug:
+            msg: "OnCall group {{ drill_resolved.stdout }} fired, was resolved by a source event, and Discord accepted both notifications."
+      always:
+        - name: Remove only this drill's fixture
+          ansible.builtin.file:
+            path: "{{ drill_file }}"
+            state: absent

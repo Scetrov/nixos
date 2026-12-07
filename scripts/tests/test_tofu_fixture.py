@@ -98,8 +98,17 @@ class FixtureWrapperTests(unittest.TestCase):
     def test_wrapper_does_not_retrieve_the_native_garage_token(self):
         text = WRAPPER.read_text()
         self.assertNotIn("extract_secret garage_admin", text)
-        self.assertNotIn("ssh ", text)
+        garage_broker = text.split("prepare_garage_broker() {", 1)[1].split("refresh_generated_secrets() {", 1)[0]
+        self.assertNotIn("ssh ", garage_broker)
         self.assertIn("unset GARAGE_TOKEN GARAGE_ADMIN_TOKEN", text)
+
+    def test_oncall_transport_is_forward_only_and_scoped(self):
+        text = WRAPPER.read_text()
+        oncall = text.split('if [[ "$HABIKI_ONCALL" == true ]]; then', 1)[1].split('\nfi\n', 1)[0]
+        self.assertIn('plan -target=grafana_rule_group.sui_shadow', oncall)
+        self.assertIn('-M -fN', oncall)
+        self.assertIn('-L 127.0.0.1:11808:127.0.0.1:18080 habiki', oncall)
+        self.assertNotIn('prepare_garage_broker', oncall)
 
     def test_production_symlink_cannot_escape_fixture_prefix(self):
         with tempfile.TemporaryDirectory(prefix=".passkey-test-", dir=ROOT / "terraform") as directory:

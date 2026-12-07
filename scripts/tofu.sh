@@ -14,6 +14,8 @@ Modes:
   scripts/tofu.sh --refresh-generated-secrets
                                           Refresh src/generated-secrets.yml from current state only
   scripts/tofu.sh -- plan                 Run arbitrary tofu args, then refresh after apply only
+  scripts/tofu.sh --habiki-oncall -- COMMAND ...
+                                          Plan or apply only the Sui shadow route over a temporary SSH tunnel
   scripts/tofu.sh --forgejo-mirrors -- COMMAND ...
                                           Isolated Forgejo provisioning state/provider; bootstrap via
                                           scripts/provision_forgejo_mirrors.py, never enable password auth
@@ -28,6 +30,7 @@ EOF
 REFRESH_ONLY=false
 FIXTURE_DIR=""
 FORGEJO_MIRRORS=false
+HABIKI_ONCALL=false
 TOFU_ARGS=()
 
 while [[ $# -gt 0 ]]; do
@@ -38,6 +41,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --forgejo-mirrors)
             FORGEJO_MIRRORS=true
+            shift
+            ;;
+        --habiki-oncall)
+            HABIKI_ONCALL=true
             shift
             ;;
         --test-fixture-dir)
@@ -141,6 +148,13 @@ source "$HOME/env/grafana.env"
 export TF_IN_AUTOMATION=true
 export TF_VAR_authentik_token="$(extract_secret authentik_api_token)"
 export TF_VAR_grafana_token="$GRAFANA_SERVICE_TOKEN"
+# The Vault value is a single URL scalar; accept the quoted or unquoted form.
+sui_shadow_webhook="$(extract_secret grafana_oncall_scetrov_discord_webhook)"
+sui_shadow_webhook="${sui_shadow_webhook#\"}"
+sui_shadow_webhook="${sui_shadow_webhook%\"}"
+sui_shadow_webhook="${sui_shadow_webhook#\'}"
+export TF_VAR_sui_shadow_discord_webhook="${sui_shadow_webhook%\'}"
+unset sui_shadow_webhook
 unset GARAGE_TOKEN GARAGE_ADMIN_TOKEN
 export TF_VAR_garage_resources_enabled=false
 export TF_VAR_garage_authentik_token="bootstrap-unused"
@@ -219,6 +233,61 @@ fi
 
 # Keep command stdout machine-readable (e.g. output -raw) for Ansible callers.
 tofu -chdir="$TERRAFORM_DIR" init -reconfigure -upgrade >&2
+
+if [[ "$HABIKI_ONCALL" == true ]]; then
+    # Do not refresh Garage credentials or other generated secrets for this scoped route.
+    case "${TOFU_ARGS[0]}" in
+        plan)
+            [[ " ${TOFU_ARGS[*]:1} " != *' -target'* && " ${TOFU_ARGS[*]} " != *' -destroy '* ]] || {
+                echo "OnCall mode does not accept additional targets or destroy plans" >&2
+                exit 2
+            }
+            TOFU_ARGS=(plan -target=grafana_rule_group.sui_shadow \
+                -target=grafana_contact_point.sui_shadow_oncall \
+                -target=grafana_oncall_escalation.sui_shadow \
+                -target=terraform_data.sui_shadow_webhooks "${TOFU_ARGS[@]:1}")
+            ;;
+        apply)
+            oncall_plan="${TOFU_ARGS[-1]}"
+            [[ -f "$oncall_plan" && "$oncall_plan" = /* ]] || {
+                echo "OnCall mode requires a reviewed saved plan at an absolute path" >&2
+                exit 2
+            }
+            tofu -chdir="$TERRAFORM_DIR" show -json "$oncall_plan" | python3 -c '
+import json, sys
+plan = json.load(sys.stdin)
+allowed = {"grafana_contact_point.sui_shadow_oncall", "grafana_rule_group.sui_shadow",
+           "grafana_oncall_integration.sui_shadow", "grafana_oncall_escalation_chain.sui_shadow",
+           "grafana_oncall_escalation.sui_shadow", "terraform_data.sui_shadow_webhooks"}
+for resource in plan.get("resource_changes", []):
+    actions = resource["change"]["actions"]
+    if actions in (["no-op"], ["read"]):
+        continue
+    # Replacing the built-in reconcile marker does not delete any remote object.
+    if resource["address"] == "terraform_data.sui_shadow_webhooks" and actions == ["delete", "create"]:
+        continue
+    if resource["address"] not in allowed or actions not in (["create"], ["update"]):
+        sys.exit("OnCall mode refuses plans containing unrelated or destructive changes")
+'
+            ;;
+        *) echo "OnCall mode supports targeted plan and saved-plan apply only" >&2; exit 2 ;;
+    esac
+    # The public ingress is SSO-protected; the native OSS API stays on loopback.
+    # Do not put either service's credential in SSH arguments or Terraform logs.
+    unset TF_LOG TF_LOG_PATH TF_LOG_PROVIDER TF_LOG_CORE GRAFANA_ONCALL_ACCESS_TOKEN
+    unset TF_CLI_ARGS TF_CLI_ARGS_plan TF_CLI_ARGS_apply GRAFANA_URL
+    oncall_tunnel_dir="$(mktemp -d /tmp/habiki-oncall.XXXXXX)"
+    oncall_control="$oncall_tunnel_dir/socket"
+    close_oncall_tunnel() {
+        ssh -S "$oncall_control" -O exit habiki >/dev/null 2>&1 || true
+        rmdir "$oncall_tunnel_dir"
+    }
+    trap close_oncall_tunnel EXIT
+    ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -S "$oncall_control" -M -fN \
+        -L 127.0.0.1:11808:127.0.0.1:18080 habiki
+    tofu -chdir="$TERRAFORM_DIR" "${TOFU_ARGS[@]}"
+    exit 0
+fi
 
 case "${TOFU_ARGS[0]}" in
     plan|apply|destroy|import|refresh)

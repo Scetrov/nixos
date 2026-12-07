@@ -1,0 +1,44 @@
+---
+- name: Rotate only the Habiki Sui shadow incoming integration credential
+  hosts: habiki
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Require explicit rotation approval and plan to reconcile the Grafana receiver immediately
+      ansible.builtin.assert:
+        that: sui_shadow_ingress_rotation_confirm | default(false) | bool
+        fail_msg: Set sui_shadow_ingress_rotation_confirm=true only when ready to apply the scoped OpenTofu receiver update.
+
+    # OSS 1.16.11 has no public rotation endpoint. Use its model's own token
+    # generator and preserve the integration ID, escalation and alert groups.
+    - name: Replace the credential without returning either value
+      ansible.builtin.command:
+        argv:
+          - podman
+          - exec
+          - oncall-engine
+          - python
+          - manage.py
+          - shell
+          - -c
+          - |
+            from django.db import transaction
+            from apps.alerts.models import AlertGroup, AlertReceiveChannel
+            from apps.alerts.models.alert_receive_channel import random_token_generator
+            with transaction.atomic():
+                channel = AlertReceiveChannel.objects.select_for_update().get(
+                    verbal_name="Habiki Sui shadow", organization__org_id=100,
+                    organization__stack_id=5, deleted_at__isnull=True,
+                )
+                if AlertGroup.objects.filter(channel=channel, resolved=False).exists():
+                    raise SystemExit("Refusing to rotate while a shadow group is firing")
+                old_token = channel.token
+                channel.token = random_token_generator()
+                if channel.token == old_token or AlertReceiveChannel.objects.filter(token=channel.token).exists():
+                    raise SystemExit("Generated token already in use")
+                channel.save(update_fields=["token"])
+                channel.refresh_from_db(fields=["token"])
+                if channel.token == old_token or AlertReceiveChannel.objects.filter(token=old_token).exists():
+                    raise SystemExit("Old integration credential still valid")
+      changed_when: true
+      no_log: true

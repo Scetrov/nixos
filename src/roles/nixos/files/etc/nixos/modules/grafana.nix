@@ -40,6 +40,8 @@
         check_for_plugin_updates = false;
         reporting_enabled = false;
       };
+      # The OnCall app backend uses its own Grafana-managed service account.
+      auth.managed_service_accounts_enabled = true;
       feature_toggles.enable = "externalServiceAccounts accessControlOnCall";
       log.mode = "console";
       metrics.enabled = true;
