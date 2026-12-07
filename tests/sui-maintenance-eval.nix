@@ -50,6 +50,26 @@ let
   signer = checks.sui-maintenance-signer-check;
   pusher = checks.sui-maintenance-pusher-check;
   noFingerprint = evaluate false (pin // { enableHandoffCredentials = true; });
+  shadowSettings =
+    arm:
+    pin
+    // {
+      enableMonitoring = true;
+      shadowTrial = {
+        inherit arm;
+        enable = true;
+        date = "2026-12-08";
+        commit = "0123456789abcdef0123456789abcdef01234567";
+        bundleSha256 = builtins.hashString "sha256" "bundle";
+        recipeSha256 = builtins.hashString "sha256" "recipe";
+        image = "ghcr.io/example/maintenance@sha256:${builtins.hashString "sha256" "image"}";
+        subIdStart = 231072;
+      };
+    };
+  shadow = evaluate true (shadowSettings true);
+  smoke = evaluate true (shadowSettings false);
+  smokeService = smoke.systemd.services.sui-maintenance-shadow;
+  shadowService = shadow.systemd.services.sui-maintenance-shadow;
   lib = (import <nixpkgs> { }).lib;
 in
 assert !(disabled.services ? sui-maintenance);
@@ -87,6 +107,34 @@ assert
 assert lib.hasSuffix "/canary.rules.yml" (
   builtins.toString (builtins.head monitored.services.prometheus.ruleFiles)
 );
+assert !(monitored.systemd.services ? sui-maintenance-shadow);
+assert monitoredService.unitConfig.OnSuccess or null == null;
+assert smoke.systemd.services.sui-maintenance.unitConfig.OnSuccess or null == null;
+assert smokeService.serviceConfig.ExecCondition or null == null;
+assert smokeService.wantedBy == [ "multi-user.target" ];
+assert lib.hasInfix "Shadow smoke passed" smokeService.script;
+assert !(lib.hasInfix "Shadow smoke passed" shadowService.script);
+assert shadowService.wantedBy == [ ];
+assert
+  shadow.systemd.services.sui-maintenance.unitConfig.OnSuccess == "sui-maintenance-shadow.service";
+assert shadow.systemd.services.sui-maintenance.serviceConfig.NoNewPrivileges;
+assert
+  shadow.systemd.timers.sui-maintenance.timerConfig
+  == monitored.systemd.timers.sui-maintenance.timerConfig;
+assert shadowService.serviceConfig.MemoryMax == "6G";
+assert shadowService.serviceConfig.CPUWeight == 25;
+assert shadowService.serviceConfig.KillMode == "control-group";
+assert shadowService.serviceConfig.StateDirectory == "sui-maintenance-shadow";
+assert shadowService.serviceConfig.StateDirectoryMode == "0700";
+assert shadowService.serviceConfig.User == "sui-maintenance-shadow";
+assert shadowService.serviceConfig.LoadCredential or [ ] == [ ];
+assert builtins.attrNames shadow.age.secrets == [ "loki_token" ];
+assert lib.hasInfix "memory.max" shadowService.script;
+assert lib.hasInfix "sha256sum -c --status" shadowService.script;
+assert lib.hasInfix "sui_shadow_canary_" shadowService.postStart;
+assert lib.hasInfix ''job_name = "sui-maintenance-shadow"''
+  shadow.environment.etc."alloy/config.alloy".text;
+assert !(lib.hasInfix "sui_maintenance_shadow" alloyConfig);
 assert !(monitored.systemd.services ? sui-maintenance-signer-check);
 assert !(monitored.systemd.services ? sui-maintenance-pusher-check);
 assert builtins.attrNames monitored.age.secrets == [ "loki_token" ];

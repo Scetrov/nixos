@@ -243,6 +243,28 @@
       ''
     }
 
+    ${lib.optionalString
+      (
+        (config.scetrov.services.sui-maintenance.shadowTrial.enable or false)
+        && (config.scetrov.services.sui-maintenance.shadowTrial.arm or false)
+      )
+      ''
+        prometheus.exporter.unix "sui_maintenance_shadow" {
+          set_collectors = ["textfile"]
+          textfile {
+            directory = "/var/lib/sui-maintenance-shadow-metrics"
+          }
+        }
+
+        prometheus.scrape "sui_maintenance_shadow" {
+          targets = prometheus.exporter.unix.sui_maintenance_shadow.targets
+          forward_to = [prometheus.remote_write.central.receiver]
+          job_name = "sui-maintenance-shadow"
+          scrape_interval = "60s"
+        }
+      ''
+    }
+
     prometheus.scrape "local" {
       targets    = prometheus.exporter.unix.local.targets
       forward_to = [prometheus.remote_write.central.receiver]

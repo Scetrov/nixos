@@ -75,6 +75,11 @@
   scetrov.services.sui-maintenance = {
     enable = true;
     enableMonitoring = true;
+    shadowTrial =
+      if builtins.pathExists ./sui-shadow-inputs/trial.json then
+        builtins.fromJSON (builtins.readFile ./sui-shadow-inputs/trial.json)
+      else
+        { };
     revision = "998886e4c589a28b7a7c70e910d3f3cde819e9a0";
     hash = "sha256-ba3ttKPMP9N9xIYv/mjms34ZKfK4gHfBGsEZt1pBH8Q=";
   };

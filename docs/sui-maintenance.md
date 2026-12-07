@@ -6,12 +6,7 @@ in Habiki's device configuration and deploy through the repository's targeted
 NixOS/Ansible workflow (`--limit habiki --tags nixos`) after rollout approval.
 Do not copy or enable the builder's generic user units on Habiki.
 
-This initial unit is discovery-only. It refuses a candidate recipe file, does
-not require Podman or release credentials, and uses immutable source and a
-private systemd state directory. It writes the ledger, backup and metrics file
-there. Access the private state via authorized host operations, not by opening
-its permissions. Candidate builds and publishing require separate rollout
-configuration.
+Change Habiki only through this checkout and its targeted deployment. The discovery unit refuses candidate recipes, does not require Podman or release credentials, and writes its ledger, backup, and metrics in a private systemd state directory. A shadow trial uses a separate state directory; never copy its recipe into the discovery state directory.
 
 Habiki enables the opt-in `enableMonitoring` profile. This profile uses
 an unprivileged system user and atomically exports only `sui-canary.prom` to an
@@ -32,13 +27,17 @@ Afterwards verify the scrape, alert evaluation, and a dashboard query. The
 is managed through OpenTofu and reads discovery metrics from Mimir. External
 notification routing is not configured by this module.
 
-After deployment, use `systemctl list-timers sui-maintenance.timer` to inspect
-scheduling, `systemctl start sui-maintenance.service` for an on-demand run, and
-`journalctl -u sui-maintenance.service` for evidence. In Loki, filter on
-`{service="sui-maintenance", unit="sui-maintenance.service"}`. To pause persistently,
-disable the option in Habiki's configuration and redeploy. To pause immediately,
-stop the timer on Habiki; stop the service separately if an active tick must be
-interrupted.
+After deployment, use `systemctl list-timers sui-maintenance.timer` and `journalctl -u sui-maintenance.service` for read-only inspection. In Loki, filter on `{service="sui-maintenance", unit="sui-maintenance.service"}`. Pause or restore the timer or service through Habiki's NixOS configuration and targeted deployment.
+
+## Overnight testnet shadow trial
+
+`shadowTrial` is disabled by default. Verify an available build volume or quota and reserve a non-overlapping 65,536-ID subordinate UID/GID range. Stage the independently approved `candidate.bundle` and one-lane `reviewed-recipes.json` via the Habiki-only `sui_shadow_inputs_dir` Ansible variable. Include `trial.json` with `enable`, `arm`, `commit`, `bundleSha256`, `recipeSha256`, `image`, `date`, and `subIdStart`. The role backs up the discovery configuration and ledger before staging.
+
+First deploy `enable: true, arm: false`, with prebuild enabled. This starts the pinned image once under the dedicated rootless user without network or recipe execution inside the container. The smoke check must verify the inherited 6 GiB cgroup and log `Shadow smoke passed`. Only then redeploy with `arm: true`. Habiki's device configuration consumes the staged JSON; an ordinary deployment without `sui_shadow_inputs_dir` removes trial enablement. Prebuild the targeted NixOS generation and validate rootless Podman on Habiki before relying on unattended execution.
+
+The existing timer starts the separate shadow service after successful discovery, within 00:00–05:00 Europe/London on the selected date. It does not start a new attempt in the final hour of the window. The shadow service uses a dedicated user and isolated ledger, enforces `MemoryMax=6G` with swap available, and mounts no release credentials. Mainnet and devnet are never eligible for builds in the shadow service. Check the shadow journal for the enforced limit, resource use and attempt result, and verify that the next unchanged tick advances discovery without creating a second build log. Redeploy without `sui_shadow_inputs_dir` after the exercise; keep the shadow ledger and evidence.
+
+Grafana reads shadow metrics with the separate `sui_shadow_canary_` prefix from Mimir. Scope the alert drill to trial data and the existing Grafana IRM receiver for Scetrov, not the production discovery series. Confirm both notification and resolution with the recipient. Do not add a Prometheus Alertmanager or alter production timestamps for the drill.
 
 ## Handoff credential checks
 

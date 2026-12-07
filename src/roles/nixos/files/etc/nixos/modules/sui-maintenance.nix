@@ -27,6 +27,8 @@ let
   };
 in
 {
+  imports = [ ./sui-maintenance-shadow.nix ];
+
   options.scetrov.services.sui-maintenance = {
     enable = lib.mkEnableOption "the discovery-only Sui maintenance canary";
     enableMonitoring = lib.mkEnableOption "exporting Sui discovery metrics to Alloy and Prometheus";

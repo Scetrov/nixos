@@ -5,6 +5,32 @@
     state: directory
     mode: '0755'
 
+- name: Back up discovery state before staging a shadow trial
+  when:
+    - inventory_hostname == 'habiki'
+    - sui_shadow_inputs_dir is defined
+  become: true
+  block:
+    - name: Create a private backup directory for this rollout
+      ansible.builtin.tempfile:
+        state: directory
+        path: /var/lib
+        prefix: sui-maintenance-pre-shadow.
+      register: sui_shadow_backup
+
+    - name: Preserve the discovery ledger and device configuration
+      ansible.builtin.copy:
+        remote_src: true
+        src: "{{ item.source }}"
+        dest: "{{ sui_shadow_backup.path }}/{{ item.target }}"
+        owner: root
+        group: root
+        mode: '0600'
+      loop:
+        - {source: /var/lib/sui-maintenance/ledger.json, target: ledger.json}
+        - {source: /etc/nixos/device-configuration.nix, target: device-configuration.nix}
+      when: not ansible_check_mode
+
 - name: Synchronize NixOS modules to /etc/nixos
   become: true
   synchronize:
@@ -48,6 +74,32 @@
     - {source: scripts/filebrowser_runtime.py, target: filebrowser_runtime.py}
     - {source: scripts/filebrowser_reconcile.py, target: filebrowser_reconcile.py}
   when: filebrowser_enabled | default(false)
+
+- name: Stage approved shadow inputs for Habiki
+  when:
+    - inventory_hostname == 'habiki'
+    - sui_shadow_inputs_dir is defined
+  become: true
+  block:
+    - name: Ensure the shadow input directory exists
+      ansible.builtin.file:
+        path: /etc/nixos/sui-shadow-inputs
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Stage the public Git bundle and one-lane policy
+      ansible.builtin.copy:
+        src: "{{ sui_shadow_inputs_dir }}/{{ item.source }}"
+        dest: "/etc/nixos/sui-shadow-inputs/{{ item.target }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop:
+        - {source: candidate.bundle, target: candidate.bundle}
+        - {source: reviewed-recipes.json, target: reviewed-recipes.json}
+        - {source: trial.json, target: trial.json}
 
 - name: Synchronize configuration.nix to /etc/nixos
   become: true
