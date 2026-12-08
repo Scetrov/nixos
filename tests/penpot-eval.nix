@@ -25,6 +25,7 @@ let
         config = {
           scetrov.services.penpot.enable = true;
           services.caddy.enable = true;
+          services.grafana.enable = true;
           system.stateVersion = "26.05";
         };
       })
@@ -35,7 +36,14 @@ let
   backend = containers.penpot-backend;
   site = cfg.services.caddy.virtualHosts."penpot.net.scetrov.live";
   frontend = containers.penpot-frontend;
+  alerting = cfg.services.grafana.provision.alerting.rules.settings;
+  availabilityRule = builtins.head (builtins.head alerting.groups).rules;
 in
+assert availabilityRule.uid == "penpot-edge-unavailable";
+assert availabilityRule.for == "5m";
+assert availabilityRule.notification_settings.receiver == "Scetrov";
+assert (builtins.head availabilityRule.data).datasourceUid == "prometheus";
+assert alerting.deleteRules == [ ];
 assert builtins.length (builtins.attrNames containers) == 6;
 assert builtins.all (c: builtins.match "docker.io/.*@sha256:[0-9a-f]{64}" c.image != null) (
   builtins.attrValues containers
@@ -80,6 +88,7 @@ assert builtins.all (
   readinessScrape = builtins.filter (
     s: s.job_name == "penpot-edge"
   ) cfg.services.prometheus.scrapeConfigs;
+  grafanaRule = availabilityRule;
   ruleFiles = builtins.map builtins.toString cfg.services.prometheus.ruleFiles;
   rules = cfg.services.prometheus.rules;
   prepareScript = cfg.systemd.services.penpot-prepare-env.serviceConfig.ExecStart;

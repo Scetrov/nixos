@@ -45,6 +45,8 @@ let
   secretFiles = map (name: config.age.secrets.${name}.file) secretNames;
 in
 {
+  imports = [ ./penpot-alerting.nix ];
+
   options.scetrov.services.penpot.enable =
     lib.mkEnableOption "Penpot with native OIDC and remote MCP";
 

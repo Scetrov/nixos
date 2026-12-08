@@ -220,16 +220,34 @@ necessarily restarted automatically.
 
 The existing blackbox exporter probes HTTPS `/readyz` through Caddy and the
 backend (`job="penpot-edge"`, `service="penpot"`).
-`PenpotServiceUnavailable` fires after five minutes of probe failure or missing
-probe data. This is basic web/backend readiness, not a separate functional MCP
-or image-export alert. Use the journal and live smoke checks for those paths;
-no custom metrics exporter is added.
+The Prometheus rule `PenpotServiceUnavailable` records sustained probe failure
+or missing data. Grafana's `PenpotEdgeUnavailable` rule in **Operations / Services**
+uses the same probe and routes to the existing `Scetrov` Discord contact point
+if readiness fails or the probe is missing for five minutes. This detects an
+outage at the HTTPS edge, not an MCP-only failure or an image-export failure. Use
+the journal and functional smoke checks for those paths; do not put an MCP key in
+monitoring configuration.
+
+If HTTPS returns 502 while the frontend is running, compare `/readyz` via the
+published loopback port (`127.0.0.1:9011`) with readiness at the live frontend's
+container IP. If only the published port fails, check the Netavark NAT rules
+and counters for port 9011. A stale rule for a removed container can shadow the
+live rule. Confirm the old container and IP are unused before removing only the
+stale entries through targeted automation; don't flush the host NAT table.
 
 Investigate container/preparation unit status and the readiness probe without
 dumping environments or raw secret-bearing URLs. Nginx request diagnostics are
 intentionally unavailable; use backend/MCP startup errors and live smoke checks.
 
 ## Verification and remaining work
+
+On 2026-12-08 the targeted Penpot rollout on Habiki succeeded. During backend
+startup, `/readyz` briefly returned HTTP 502 at both the frontend container and
+the HTTPS edge, then recovered to HTTP 200 without intervention. Prometheus
+returned `probe_success=1`; Grafana evaluated the single
+`PenpotEdgeUnavailable` rule as healthy and inactive after the pending state
+cleared. The configured receiver was `Scetrov`. Firing and recovery delivery
+were not exercised.
 
 Agent-observed offline checks on 2026-10-31:
 
