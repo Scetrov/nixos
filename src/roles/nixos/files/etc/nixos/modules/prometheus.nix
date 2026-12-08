@@ -1,10 +1,17 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 
 {
   services.prometheus.exporters.blackbox = {
     enable = true;
     configFile = pkgs.writeText "headscale-blackbox.yml" ''
       modules:
+        authentik_https:
+          prober: http
+          timeout: 10s
+          http:
+            fail_if_not_ssl: true
+            valid_status_codes: [200]
+            follow_redirects: false
         headscale_https:
           prober: http
           timeout: 10s
@@ -137,6 +144,32 @@
       ''
     ];
     scrapeConfigs = [
+      {
+        job_name = "authentik-edge";
+        scrape_interval = "60s";
+        metrics_path = "/probe";
+        params.module = [ "authentik_https" ];
+        static_configs = [
+          {
+            targets = [ "https://identity.net.scetrov.live/-/health/ready/" ];
+            labels.service = "authentik";
+          }
+        ];
+        relabel_configs = [
+          {
+            source_labels = [ "__address__" ];
+            target_label = "__param_target";
+          }
+          {
+            source_labels = [ "__param_target" ];
+            target_label = "instance";
+          }
+          {
+            target_label = "__address__";
+            replacement = "127.0.0.1:${toString config.services.prometheus.exporters.blackbox.port}";
+          }
+        ];
+      }
       {
         job_name = "xrdp-pki";
         scrape_interval = "60s";

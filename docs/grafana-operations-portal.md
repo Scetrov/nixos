@@ -38,6 +38,78 @@ These are flat folders whose titles contain a literal slash. For Grafana file-pr
 - `hermes`: logs and external UI available now; metrics, traces, and profiles are not yet present.
 - `home-assistant`: logs and authenticated local metrics collection are configured, with retained environmental history in Mimir; see [the service runbook](home-assistant.md). Traces still require independent integration/verification.
 
+## Critical HTTPS readiness coverage
+
+This inventory describes configuration, not verified notification delivery.
+Habiki-local checks share Habiki's failure domain and do not prove that LAN or
+tailnet clients can connect. Check status and notification evidence separately.
+
+| Service (runbook) | Configured signal and probe location | Missing data and delivery |
+| --- | --- | --- |
+| [Penpot](penpot.md) | Habiki Blackbox → `https://penpot.net.scetrov.live/readyz`; Prometheus and Grafana evaluate the same signal. | Both rules cover absent samples for five minutes. Grafana targets the `Scetrov` Discord receiver in configuration; firing and recovery delivery were not verified in this inventory. |
+| [Filebrowser](filebrowser.md) | Habiki Blackbox → `https://127.0.0.1/health`, using the `files.net.scetrov.live` host and TLS name. | Grafana covers absent data for five minutes and uses the existing notification policy; firing and recovery delivery unverified. |
+| [Headscale](headscale.md) | Habiki Blackbox → `https://127.0.0.1:8443/health`, using the `headscale.net.scetrov.live` host and TLS name; separate local metrics scrape. | Prometheus alerts on failed probes for five minutes; no absent-series guard in the edge rule. External delivery unverified. |
+| [xRDP CRL](xrdp.md) | Habiki Blackbox → `https://crl.net.scetrov.live/bullit-xrdp.crl`; separate CRL signature and freshness checks. | Prometheus covers absent edge data for five minutes. External delivery unverified. |
+| [Authentik](authentik.md#https-readiness-monitoring) | Habiki Blackbox → `https://identity.net.scetrov.live/-/health/ready/`; separate Ansible deployment readiness gate. | The new Grafana rule covers failed or absent probes for five minutes and targets the approved `Scetrov` receiver. Live evaluation verified; notification delivery was not tested. |
+| Grafana | Habiki scrapes Grafana on loopback; [Fyne independently probes the private Grafana HTTPS health endpoint](#independent-grafana-monitor). | Fyne alerts on failed or missing probes for five minutes and sends directly to Discord. |
+| [Forgejo](forgejo.md) | Habiki Prometheus scrapes private loopback metrics; no edge check for `https://source.net.scetrov.live`. | Prometheus covers failed scrapes for five minutes, not a removed series. External delivery unverified. |
+| [Garage](garage-backup-target.md) | Habiki Prometheus scrapes authenticated loopback metrics; no HTTPS probe of the LAN or tailnet S3 ingress. | Prometheus covers failed scrapes for five minutes, not a removed series. External delivery unverified. |
+
+Follow-up rollout (separate from the Authentik pilot): cover Forgejo's private
+HTTPS edge first because the metrics-only check misses failures that block
+source and recovery access. Then validate Garage's LAN and tailnet S3 ingress
+from their respective client networks; keep the loopback metrics and storage
+reserve checks, and scope any authenticated S3 read to a separate design with
+least-privilege credentials. Recheck external delivery of the existing probes
+before adding any duplicate rules.
+
+### Independent Grafana monitor
+
+Fyne runs the existing Nixpkgs Blackbox, Prometheus, and Alertmanager modules
+(`grafana-edge-monitor.nix`). Blackbox probes
+`https://metrics.net.scetrov.live/grafana/api/health` once a minute via Fyne's
+local hostname mapping and direct LAN path. It requires valid TLS, HTTP 200
+without redirects, and `database: ok`. This checks the Grafana health path, not
+login, WAN or tailnet reachability. No new public route is needed.
+
+`GrafanaEdgeUnavailable` enters firing after five minutes of failed or missing
+probe samples. Fyne evaluates locally and sends firing and recovery directly to
+the approved Scetrov Discord channel through Alertmanager, not through Grafana
+or OnCall. All three listeners are bound to loopback; Alertmanager clustering
+is disabled. Monitoring still depends on Fyne and on outbound DNS, HTTPS and
+Discord for notifications. It does not monitor Fyne itself.
+
+Apply or rotate the Vault-managed `grafana_oncall_scetrov_discord_webhook` with
+`./scripts/play.sh --limit fyne --tags grafana-edge-monitor`. The play exposes
+only that credential to this checker. It installs a root-only file and systemd
+passes it to Alertmanager with `LoadCredential`; it is not in the Nix store,
+rule annotations or scrape URLs. Treat the shared webhook as a send-only secret.
+Do not print it or publish the local management ports.
+
+From Fyne, validate the health URL and query
+`probe_success{job="grafana-edge"}` on `127.0.0.1:9090` (expected `1`). Check
+`prometheus`, `prometheus-blackbox-exporter`, and `alertmanager` service state.
+Check Alertmanager's local `/-/ready` and Discord notification success/failure
+counters at `127.0.0.1:9093`. For an edge failure, compare the local hostname
+mapping, LAN reachability, TLS and the backend health response before changing
+ingress. For delivery failure, check Fyne's independent DNS and outbound HTTPS,
+then rotate through Vault if the webhook was revoked.
+
+On 2026-12-08, Fyne's targeted deployment succeeded. The real HTTPS probe
+returned `probe_success=1`, the Prometheus alert was healthy and inactive, and
+only the three loopback listeners were present. An offline `promtool` fixture
+using the provisioned rule covered transient, sustained, missing and recovered
+samples. A separate test posted a uniquely named firing alert and its recovery
+to Fyne's loopback Alertmanager. Its Discord counters recorded one successful
+send and no failures for each state. That test exercised direct delivery
+without calling Habiki, Grafana, or Authentik; it did not take Grafana offline
+or confirm that a human read the messages.
+
+To roll back, remove Fyne's `grafana-edge-monitor.nix` import and rerun the
+targeted play. Confirm the listeners have stopped. Remove the root-only deployed
+credential through automation when retiring the checker permanently; do not
+revoke the shared webhook while other approved workflows use it.
+
 ## Nvidia GPU dashboards
 
 The `Nvidia GPU Overview` (`svc-nvidia-gpu-overview`) and `Nvidia GPU Metrics`

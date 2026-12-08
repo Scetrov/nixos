@@ -305,6 +305,64 @@ Use this to wait for Authentik readiness before API configuration.
 Observed behavior:
 
 - returns `200` when the service is ready
+- From Bullit on the LAN on 2026-12-08, a GET to the configured readiness URL
+  returned HTTP 200 with an empty body, verified TLS, and no redirect. This
+  confirms the LAN baseline, not continuous monitoring, notification delivery,
+  remote-client access, or the sign-in flow. Use an exact HTTP 200 as the probe
+  contract and do not follow redirects; there is no readiness body to match.
+
+#### HTTPS readiness monitoring
+
+Habiki's Blackbox Exporter probes the client-facing readiness URL every 60
+seconds (`authentik-edge` in `prometheus.nix`). It validates TLS and requires
+HTTP 200 without following redirects. Grafana evaluates the local Prometheus
+series in **Operations / Services** (`AuthentikEdgeUnavailable`, UID
+`authentik-edge-unavailable`). A failed or absent probe must persist for five
+minutes; a healthy sample clears the alert. The rule uses the existing
+`Scetrov` Discord receiver. There is no duplicate Prometheus notification
+rule. This check does not exercise login or test reachability from other
+networks, and both probe and evaluator share Habiki's failure domain.
+
+To diagnose, first run the following from a LAN client (no credentials needed):
+
+```sh
+curl --silent --show-error --max-time 10 --output /dev/null \
+  --write-out '%{http_code}\n' https://identity.net.scetrov.live/-/health/ready/
+```
+
+Expect `200`. If that fails, check DNS, the HTTPS listener/certificate, Caddy's
+upstream, then Authentik and PostgreSQL readiness. If HTTPS works but the rule
+is firing, check `probe_success{job="authentik-edge",service="authentik"}`
+(expect `1`), the Prometheus target, and the Blackbox Exporter. If the rule
+fires or resolves but no message arrives, check the Grafana contact point,
+including whether recovery messages are enabled. Don't put tokens in probe URLs.
+
+Deploy through `./scripts/play.sh --limit habiki --tags nixos` from a reviewed
+checkout; the NixOS tag can activate other pending Habiki changes. For rollback,
+remove only the Authentik scrape and Blackbox module from `prometheus.nix` and
+remove the rule group from `grafana.nix`. Provision `deleteRules` for
+`orgId: 1`, `uid: authentik-edge-unavailable` in the same change and redeploy;
+removing a provisioning definition alone does not delete the stored rule.
+Keep the shared exporter, contact point, and Authentik ingress in place.
+
+Verification on 2026-12-08: an isolated exporter on Bullit using the configured
+Blackbox module returned `probe_success 1` over the live LAN edge. The Nix
+fixture and `promtool` regression covered healthy, transient, sustained failure,
+missing data, and recovery; run with `promtool` on `PATH`:
+
+```sh
+python3 tests/test_authentik_readiness.py
+```
+
+The fixture tests the evaluated PromQL and pending interval, not Grafana's
+live state machine or Discord delivery. On 2026-12-08, the targeted Habiki
+rollout succeeded. Prometheus returned `probe_success=1`; Grafana evaluated
+`AuthentikEdgeUnavailable` as healthy and inactive, with `Scetrov` configured.
+The operator accepted deploying the pilot without a notification drill:
+untested coverage is preferable to the previous lack of a recurring readiness
+alert. Firing and recovery delivery remain unverified; check both on the first
+real incident, or use a separately approved disposable drill if priority
+changes. Do not interrupt production ingress or force the real rule to fire.
 
 #### `GET /api/v3/root/config/`
 

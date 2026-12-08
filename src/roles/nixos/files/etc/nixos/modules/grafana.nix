@@ -140,6 +140,70 @@
           }
         ];
       };
+      alerting.rules.settings = {
+        apiVersion = 1;
+        groups = [
+          {
+            orgId = 1;
+            name = "Authentik availability";
+            folder = "Operations \\/ Services";
+            interval = "60s";
+            rules = [
+              {
+                uid = "authentik-edge-unavailable";
+                title = "AuthentikEdgeUnavailable";
+                condition = "B";
+                for = "5m";
+                noDataState = "Alerting";
+                execErrState = "Alerting";
+                labels = {
+                  severity = "critical";
+                  service = "authentik";
+                  host = "habiki";
+                };
+                annotations = {
+                  summary = "Authentik HTTPS readiness failed or could not be checked for five minutes";
+                  description = "Check https://identity.net.scetrov.live/-/health/ready/ from the client LAN, then check DNS, Caddy, Authentik and PostgreSQL. If HTTPS works, inspect the authentik-edge scrape and Blackbox exporter.";
+                  runbook_url = "https://github.com/Scetrov/nixos/blob/main/docs/authentik.md#https-readiness-monitoring";
+                };
+                notification_settings.receiver = "Scetrov";
+                data = [
+                  {
+                    refId = "A";
+                    datasourceUid = "prometheus";
+                    relativeTimeRange = {
+                      from = 600;
+                      to = 0;
+                    };
+                    model = {
+                      refId = "A";
+                      # 0 = ready; 1 = failed or absent, with one stable alert instance.
+                      expr = ''1 - (min(probe_success{job="authentik-edge",service="authentik"}) or vector(0))'';
+                      instant = true;
+                      range = false;
+                      intervalMs = 1000;
+                      maxDataPoints = 43200;
+                    };
+                  }
+                  {
+                    refId = "B";
+                    datasourceUid = "__expr__";
+                    relativeTimeRange = {
+                      from = 0;
+                      to = 0;
+                    };
+                    model = {
+                      refId = "B";
+                      type = "math";
+                      expression = "$A > 0";
+                    };
+                  }
+                ];
+              }
+            ];
+          }
+        ];
+      };
       dashboards.settings = {
         apiVersion = 1;
         providers = [

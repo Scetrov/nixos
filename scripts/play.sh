@@ -25,6 +25,7 @@ Options:
                            - artcraft         : Habiki-only official WASM publication, branding & SSO
                            - dependency-track : Dependency Track deployment & configuration
                            - penpot : Penpot host services (provision identity through tofu.sh first)
+                           - grafana-edge-monitor : Independent Grafana checker (requires --limit fyne)
                            - filebrowser      : Habiki Documents service: identity, secrets, runtime and
                                                 verified scopes (requires --limit habiki; standalone tag)
                            - miniflux         : Habiki feed reader: provision OIDC, refresh credentials,
@@ -196,6 +197,19 @@ done
 
 # Database maintenance is deliberately separate from normal deployment roles.
 PLAYBOOK="src/playbook.yml"
+if has_tag grafana-edge-monitor; then
+    if [[ "$LIMIT" != "fyne" || "$TAGS" != "grafana-edge-monitor" ]]; then
+        echo "Error: grafana-edge-monitor requires --limit fyne and cannot be combined with other tags." >&2
+        exit 1
+    fi
+    for argument in "${EXTRA_ARGS[@]}"; do
+        case "$argument" in
+            --syntax-check|--list-hosts|--list-tags|--list-tasks|--check|-C) ;;
+            *) echo "Error: unsupported grafana-edge-monitor argument." >&2; exit 1 ;;
+        esac
+    done
+    PLAYBOOK="src/grafana-edge-monitor.yml"
+fi
 if has_tag xrdp-pki; then
     if [[ "$LIMIT" != "bullit,habiki,fyne" || "$TAGS" != "xrdp-pki" ]]; then
         echo "Error: xrdp-pki requires --limit bullit,habiki,fyne and cannot be combined with other tags." >&2

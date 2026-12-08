@@ -1,0 +1,61 @@
+# Scope Vault access to the one credential needed by Fyne's independent checker.
+- name: Deploy Fyne's independent Grafana monitor
+  hosts: fyne
+  tags: [grafana-edge-monitor]
+  vars_files: [secrets.yml]
+  vars:
+    nixos_prebuild_before_switch: true
+  pre_tasks:
+    - name: Enforce the Grafana monitor deployment boundary
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname == 'fyne'
+          - ansible_limit == 'fyne'
+          - (ansible_run_tags | list) == ['grafana-edge-monitor']
+        fail_msg: Use scripts/play.sh --limit fyne --tags grafana-edge-monitor.
+
+    - name: Validate the approved Discord webhook from Vault
+      ansible.builtin.assert:
+        that:
+          - (grafana_oncall_scetrov_discord_webhook | default('')) is match('^https://discord(app)?\.com/api(/v[0-9]+)?/webhooks/[0-9]+/[A-Za-z0-9_-]+/?$')
+        quiet: true
+      no_log: true
+
+    - name: Create the private monitor credential directory
+      become: true
+      ansible.builtin.file:
+        path: /var/lib/grafana-edge-monitor
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+  tasks:
+    - name: Install the Vault-managed Discord credential for systemd
+      become: true
+      ansible.builtin.copy:
+        content: "{{ grafana_oncall_scetrov_discord_webhook }}"
+        dest: /var/lib/grafana-edge-monitor/discord-webhook
+        owner: root
+        group: root
+        mode: '0400'
+      no_log: true
+      diff: false
+      notify: Reload Alertmanager systemd credential
+
+    - name: Synchronize declarative NixOS configuration
+      ansible.builtin.import_role:
+        name: nixos
+        tasks_from: sync.yml
+
+    - name: Prebuild and activate NixOS configuration
+      ansible.builtin.import_role:
+        name: nixos
+        tasks_from: rebuild.yml
+
+  handlers:
+    - name: Reload Alertmanager systemd credential
+      become: true
+      ansible.builtin.systemd_service:
+        name: alertmanager.service
+        state: restarted
