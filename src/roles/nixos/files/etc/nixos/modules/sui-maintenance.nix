@@ -38,6 +38,11 @@ in
       default = null;
       description = "Public fingerprint of the dedicated OpenPGP signing subkey.";
     };
+    withdrawalPolicyFile = lib.mkOption {
+      type = lib.types.nullOr lib.types.pathInStore;
+      default = null;
+      description = "Immutable Nix store path to the independently reviewed, public withdrawal policy JSON. Requires a compatible builder revision.";
+    };
     revision = lib.mkOption {
       type = lib.types.strMatching "[0-9a-f]{40}";
       description = "Reviewed full sui-move-builder commit SHA.";
@@ -145,7 +150,12 @@ in
         nodejs
         util-linux
       ];
-      environment.GIT_SSL_CAINFO = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+      environment = {
+        GIT_SSL_CAINFO = "${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt";
+      }
+      // lib.optionalAttrs (cfg.withdrawalPolicyFile != null) {
+        SUI_MAINTENANCE_WITHDRAWALS_FILE = toString cfg.withdrawalPolicyFile;
+      };
       serviceConfig = {
         Type = "oneshot";
         DynamicUser = !cfg.enableMonitoring;

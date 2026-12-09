@@ -29,6 +29,30 @@ notification routing is not configured by this module.
 
 After deployment, use `systemctl list-timers sui-maintenance.timer` and `journalctl -u sui-maintenance.service` for read-only inspection. In Loki, filter on `{service="sui-maintenance", unit="sui-maintenance.service"}`. Pause or restore the timer or service through Habiki's NixOS configuration and targeted deployment.
 
+## Reviewed upstream withdrawals
+
+`scetrov.services.sui-maintenance.withdrawalPolicyFile` defaults to `null`. After
+independent review, set it to an immutable Nix store copy of the public policy
+JSON (for example, `builtins.path { path = ./sui-withdrawals.json; }`). Review the
+policy alongside the pinned builder revision and hash: the runner at that
+revision must support `SUI_MAINTENANCE_WITHDRAWALS_FILE`. Only the discovery
+unit receives the policy; it does not enable a shadow build or grant access to
+signing or registry credentials.
+
+Before rollout, back up the ledger and confirm the approval's `tag`, `commit`,
+and any recorded `tagObject` and `releaseId` match its retained observation
+exactly. Use schema version `1` with a `withdrawals` array, and reference the
+independent review in the entry's `reason`. Verify public upstream absence; a
+missing or inconclusive lookup alone is not authorization. Do not deploy with
+a dummy ID, replace the ledger, or reuse a tag that changed or reappeared.
+
+After the targeted rollout and next timer tick, verify that the original
+`observedTags` entry remains intact, the matching `withdrawnTags` entry was
+added, discovery resumes for the affected lane, and the other lanes continue
+independently. This does not qualify the newly selected release, move an alias,
+or publish or delete anything. If discovery stays blocked, inspect the journal
+and preserve the ledger rather than weakening the approval checks.
+
 ## Overnight testnet shadow trial
 
 `shadowTrial` is disabled by default. Verify an available build volume or quota and reserve a non-overlapping 65,536-ID subordinate UID/GID range. Stage the independently approved `candidate.bundle` and one-lane `reviewed-recipes.json` via the Habiki-only `sui_shadow_inputs_dir` Ansible variable. Include `trial.json` with `enable`, `arm`, `commit`, `bundleSha256`, `recipeSha256`, `image`, `date`, and `subIdStart`. The role backs up the discovery configuration and ledger before staging.
