@@ -15,6 +15,7 @@ they are not fresh health checks or certification of untested clients.
   OIDC/Git access, automatic browser entry, safe discovery and data preservation.
 - [Miniflux](miniflux.md): native runtime/database, subscriptions, audit provenance,
   additive sync and accepted verification limits.
+- [TinySurge Discord](tinysurge-discord.md): Miniflux-to-Discord bot, credentials and delivery caveats.
 - [Immich](immich.md): native web/mobile OIDC, local recovery and private ingress.
 - [FileBrowser Documents](filebrowser.md): immutable enrollment, scopes/ACLs,
   reconciliation and state-only recovery.

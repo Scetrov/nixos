@@ -67,6 +67,7 @@ in
   "forgejo_mirrors_token.age".publicKeys = users ++ [ habiki ];
   "forgejo_mirrors_github_token.age".publicKeys = users ++ [ habiki ];
   "miniflux_subscription_api_token.age".publicKeys = users ++ [ habiki ];
+  "tinysurge_discord_env.age".publicKeys = users ++ [ habiki ];
   "miniflux_db_password.age".publicKeys = users ++ [ habiki ];
   "miniflux_database_url.age".publicKeys = users ++ [ habiki ];
   "miniflux_oidc_client_id.age".publicKeys = users ++ [ habiki ];

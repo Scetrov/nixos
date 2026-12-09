@@ -18,6 +18,7 @@
     ./modules/loki.nix
     ./modules/mimir.nix
     ./modules/miniflux.nix
+    ./modules/tinysurge-discord.nix
     ./modules/garage.nix
     ./modules/oncall.nix
     ./modules/pyroscope.nix
@@ -97,6 +98,7 @@
   };
   scetrov.services.authentik.enable = true;
   scetrov.services.filebrowser.enable = true;
+  scetrov.services.tinysurge-discord.enable = true;
   scetrov.services.miniflux.enable = true;
   scetrov.services.miniflux.subscriptions.enable = true;
   scetrov.services.forgejo.enable = true;

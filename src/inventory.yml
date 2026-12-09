@@ -26,6 +26,8 @@ all:
       forgejo_enabled: true
       forgejo_mirrors_enabled: true
       miniflux_enabled: true
+      # Keep secret rendering enabled alongside the NixOS service.
+      tinysurge_discord_enabled: true
       miniflux_subscriptions_enabled: true
       immich_enabled: true
       penpot_enabled: true

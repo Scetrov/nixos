@@ -91,6 +91,15 @@
         target_label  = "service"
       }
 
+      ${lib.optionalString (config.scetrov.services.tinysurge-discord.enable or false) ''
+        rule {
+          source_labels = ["__journal__systemd_unit"]
+          regex         = "podman-tinysurge-discord\\.service"
+          replacement   = "tinysurge-discord"
+          target_label  = "service"
+        }
+      ''}
+
       ${lib.optionalString (config.scetrov.services.miniflux.enable or false) ''
         rule {
           source_labels = ["__journal__systemd_unit"]
