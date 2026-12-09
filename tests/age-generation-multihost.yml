@@ -1,0 +1,28 @@
+- hosts: all
+  gather_facts: false
+  vars:
+    role_path: "{{ lookup('env', 'AGE_GENERATION_FIXTURE') }}"
+    local_agenix_identity:
+      path: /unused-test-identity
+  tasks:
+    - name: Define common and Habiki-only dummy secrets
+      ansible.builtin.set_fact:
+        age_secrets: "{{ [{'name': 'common', 'content': 'common fixture'}] + ([{'name': 'habiki_only', 'content': 'host fixture'}] if inventory_hostname == 'habiki' else []) }}"
+
+    - name: Run the production generation task
+      ansible.builtin.import_tasks: ../src/roles/secrets/tasks/generate-age.yml
+      environment:
+        PATH: "{{ lookup('env', 'AGE_GENERATION_FIXTURE') }}/bin:{{ lookup('env', 'PATH') }}"
+
+    - name: Verify every host's secrets were generated
+      ansible.builtin.stat:
+        path: "{{ role_path }}/files/secrets/{{ item.name }}.age"
+      delegate_to: localhost
+      loop: "{{ age_secrets }}"
+      register: generated
+
+    - ansible.builtin.assert:
+        that: item.stat.exists
+      loop: "{{ generated.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
