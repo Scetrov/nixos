@@ -80,8 +80,20 @@
         builtins.fromJSON (builtins.readFile ./sui-shadow-inputs/trial.json)
       else
         { };
-    revision = "998886e4c589a28b7a7c70e910d3f3cde819e9a0";
-    hash = "sha256-ba3ttKPMP9N9xIYv/mjms34ZKfK4gHfBGsEZt1pBH8Q=";
+    revision = "48bae87e9f75a38ab9a18e7e35182fcb5298c42c";
+    hash = "sha256-s/6eDHTqyK76ttJJne6lVHqxSGEC4ktG/gW9Ph1EOCg=";
+    withdrawalPolicyFile = builtins.toFile "sui-withdrawals.json" (
+      builtins.toJSON {
+        schemaVersion = 1;
+        withdrawals = [
+          {
+            tag = "testnet-v1.85.3";
+            commit = "797ebfb0b62fd2a931734365ba54adfc0db57e46";
+            reason = "Operator-requested reconciliation; official release and Git ref absent on 2026-12-09.";
+          }
+        ];
+      }
+    );
   };
   scetrov.services.authentik.enable = true;
   scetrov.services.filebrowser.enable = true;

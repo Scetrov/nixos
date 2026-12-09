@@ -62,6 +62,7 @@
   become: true
   ansible.builtin.service_facts:
   when:
+    - not (nixos_sui_maintenance_only | default(false) | bool)
     - nixos_device_configuration == 'habiki.nix'
     - not (nixos_miniflux_only | bool) and not (nixos_immich_only | bool) and not (nixos_forgejo_only | bool) and not (nixos_filebrowser_only | bool) and not (nixos_penpot_only | bool)
 
@@ -71,6 +72,7 @@
     name: podman-frontier-indexer.service
     state: stopped
   when:
+    - not (nixos_sui_maintenance_only | default(false) | bool)
     - nixos_device_configuration == 'habiki.nix'
     - not (nixos_miniflux_only | bool) and not (nixos_immich_only | bool) and not (nixos_forgejo_only | bool) and not (nixos_filebrowser_only | bool) and not (nixos_penpot_only | bool)
     - "'podman-frontier-indexer.service' in ansible_facts.services"
@@ -89,6 +91,7 @@
     name: podman-frontier-indexer.service
     state: started
   when:
+    - not (nixos_sui_maintenance_only | default(false) | bool)
     - nixos_device_configuration == 'habiki.nix'
     - not (nixos_miniflux_only | bool) and not (nixos_immich_only | bool) and not (nixos_forgejo_only | bool) and not (nixos_filebrowser_only | bool) and not (nixos_penpot_only | bool)
 
@@ -100,6 +103,7 @@
     name: blocky
     state: restarted
   when:
+    - not (nixos_sui_maintenance_only | default(false) | bool)
     - inventory_hostname == 'habiki'
     - (forgejo_enabled | default(false) | bool) or (miniflux_enabled | default(false) | bool)
     - not ansible_check_mode
