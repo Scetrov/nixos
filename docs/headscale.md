@@ -81,6 +81,18 @@ source of truth for policy, DNS, managed hosts or routes. It remains an
 administrative API client; read-only Headscale configuration files do not make
 all dashboard operations read-only.
 
+Headscale creates an OIDC-backed user on that identity's first successful device
+registration; `headscale users create` instead creates a separate local user.
+For first-time setup, enrol a portable device before signing into Headplane. If
+Headplane already shows its account picker and the correct user is absent, do
+not select another person's or a service account. Complete a device enrolment,
+then sign out of Headplane and sign in again. Headplane 0.7 attempts automatic
+linking during the OIDC callback, first by subject and then by email; verify the
+result rather than assuming a matching display name proves ownership. Removing
+a device does not remove its Headscale user. A one-time disposable client can
+bootstrap the real OIDC user when no portable device is available; remove only
+the verified temporary node afterwards.
+
 The root-owned `headplane-key` unit creates an API key with a 90-day lifetime,
 stores it mode 0400 outside the Nix store, and rotates it after 60 days. A daily
 timer checks rotation; an active dashboard is restarted to load the replacement.
