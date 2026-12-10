@@ -1,0 +1,38 @@
+---
+# Retire only the reviewed deleted staging VPS registration. A reused ID or a
+# re-created node with a different ID must be investigated, not removed blindly.
+- name: Retire the deleted staging VPS from Headscale
+  hosts: habiki
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Read Headscale node inventory
+      ansible.builtin.command:
+        argv: [headscale, nodes, list, -o, json]
+      register: tailnet_nodes_raw
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Select the reviewed node and name
+      ansible.builtin.set_fact:
+        tailnet_nodes_by_id: "{{ (tailnet_nodes_raw.stdout | from_json) | selectattr('id', 'equalto', 2) | list }}"
+        tailnet_nodes_by_name: "{{ (tailnet_nodes_raw.stdout | from_json) | selectattr('name', 'equalto', 'staging-vps') | list }}"
+      no_log: true
+
+    - name: Refuse to remove a different or re-created node
+      ansible.builtin.assert:
+        that:
+          - tailnet_nodes_by_id | length <= 1
+          - tailnet_nodes_by_name | length <= 1
+          - (tailnet_nodes_by_id | length) == (tailnet_nodes_by_name | length)
+          - tailnet_nodes_by_id | length == 0 or (tailnet_nodes_by_id[0].name == 'staging-vps' and tailnet_nodes_by_id[0].user.name == 'reapers-arsenal')
+          - tailnet_nodes_by_name | length == 0 or tailnet_nodes_by_name[0].id == 2
+        quiet: true
+        fail_msg: "Staging VPS identity has changed; investigate before removal."
+
+    - name: Remove the deleted staging VPS registration
+      ansible.builtin.command:
+        argv: [headscale, nodes, delete, --identifier, '2', --force]
+      when: tailnet_nodes_by_id | length == 1
+      changed_when: true

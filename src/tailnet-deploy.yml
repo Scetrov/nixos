@@ -1,0 +1,47 @@
+---
+# Deliberately scoped: no channel refresh, recursive sync, Frontier Indexer
+# stop, or unrelated OpenTofu apply. Activation requires an explicit flag.
+- name: Stage and optionally activate Tailnet services on Habiki
+  hosts: habiki
+  gather_facts: false
+  vars_files:
+    - secrets.yml
+    - generated-secrets.yml
+  tasks:
+    - name: Stage Tailnet credentials
+      ansible.builtin.include_role:
+        name: secrets
+        tasks_from: tailnet-deploy.yml
+
+    - name: Stage reviewed Tailnet module files
+      become: true
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/roles/nixos/files/etc/nixos/modules/{{ item }}"
+        dest: "/etc/nixos/modules/{{ item }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop:
+        - headscale.nix
+        - headplane-key.sh
+        - caddy.nix
+        - local-networking.nix
+        - prometheus.nix
+
+    - name: Build the complete Habiki NixOS configuration without switching
+      become: true
+      ansible.builtin.command:
+        argv: [nix-build, '<nixpkgs/nixos>', --attr, config.system.build.toplevel, --no-out-link]
+      register: tailnet_system_build
+      changed_when: false
+
+    - name: Show the built NixOS generation
+      ansible.builtin.debug:
+        msg: "{{ tailnet_system_build.stdout_lines | last }}"
+
+    - name: Activate the staged NixOS configuration
+      become: true
+      ansible.builtin.command:
+        argv: [nixos-rebuild, switch]
+      when: tailnet_activate | default(false) | bool
+      changed_when: true

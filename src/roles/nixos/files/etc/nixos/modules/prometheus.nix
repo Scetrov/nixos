@@ -22,6 +22,9 @@
               server_name: headscale.net.scetrov.live
             headers:
               Host: headscale.net.scetrov.live
+        headplane_tcp:
+          prober: tcp
+          timeout: 10s
         xrdp_crl_https:
           prober: http
           timeout: 10s
@@ -91,6 +94,13 @@
                   severity: critical
                 annotations:
                   summary: Headscale local HTTPS edge is unavailable
+              - alert: HeadplaneServiceUnavailable
+                expr: probe_success{job="headplane"} != 1 or absent(probe_success{job="headplane"})
+                for: 5m
+                labels:
+                  severity: warning
+                annotations:
+                  summary: Headplane dashboard backend is unavailable
           - name: garage
             rules:
               - alert: GarageServiceUnavailable
@@ -297,6 +307,26 @@
             targets = [ "https://127.0.0.1:8443/health" ];
           }
         ];
+        relabel_configs = [
+          {
+            source_labels = [ "__address__" ];
+            target_label = "__param_target";
+          }
+          {
+            source_labels = [ "__param_target" ];
+            target_label = "instance";
+          }
+          {
+            target_label = "__address__";
+            replacement = "127.0.0.1:9115";
+          }
+        ];
+      }
+      {
+        job_name = "headplane";
+        metrics_path = "/probe";
+        params.module = [ "headplane_tcp" ];
+        static_configs = [ { targets = [ "127.0.0.1:7891" ]; } ];
         relabel_configs = [
           {
             source_labels = [ "__address__" ];

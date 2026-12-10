@@ -69,6 +69,13 @@ repos:
         pass_filenames: false
         files: ^(terraform/(penpot\.tf|dashboards/service-catalog\.json)|tests/penpot-eval\.nix|scripts/(render_generated_secrets\.py|tests/test_(penpot|render_generated_secrets)\.py)|src/roles/nixos/files/etc/nixos/modules/(penpot.*|alloy\.nix|local-networking\.nix|prometheus\.nix))$
 
+      - id: tailnet-configuration
+        name: Tailnet identity and credential lifecycle
+        entry: python3 -m unittest scripts.tests.test_tailnet_identity scripts.tests.test_headplane_key scripts.tests.test_render_generated_secrets
+        language: system
+        pass_filenames: false
+        files: ^(terraform/tailnet-identity\.tf|scripts/(render_generated_secrets\.py|tests/test_(tailnet_identity|headplane_key|render_generated_secrets)\.py)|src/tailnet-(deploy|remove-staging)\.yml|src/roles/nixos/files/etc/nixos/modules/headplane-key\.sh|src/roles/secrets/tasks/tailnet(-deploy)?\.yml)$
+
       - id: tofu-fmt
         name: tofu fmt
         entry: scripts/tofu.sh -- fmt -write=true

@@ -72,6 +72,9 @@ in
   "miniflux_database_url.age".publicKeys = users ++ [ habiki ];
   "miniflux_oidc_client_id.age".publicKeys = users ++ [ habiki ];
   "miniflux_oidc_client_secret.age".publicKeys = users ++ [ habiki ];
+  "headscale_oidc_client_secret.age".publicKeys = users ++ [ habiki ];
+  "headplane_oidc_client_secret.age".publicKeys = users ++ [ habiki ];
+  "headplane_cookie_secret.age".publicKeys = users ++ [ habiki ];
   "filebrowser_oidc_client_id.age".publicKeys = users ++ [ habiki ];
   "filebrowser_oidc_client_secret.age".publicKeys = users ++ [ habiki ];
   "filebrowser_reconciler_client_id.age".publicKeys = users ++ [ habiki ];

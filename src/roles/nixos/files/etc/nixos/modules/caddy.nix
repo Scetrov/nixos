@@ -219,6 +219,18 @@ lib.mkIf config.services.grafana.enable {
       '';
     };
 
+    # Headplane has its own Authentik OIDC login. Keep the administrative
+    # endpoint reachable only from the LAN or already-joined tailnet devices.
+    virtualHosts."tailnet.net.scetrov.live" = {
+      useACMEHost = "scetrov.live";
+      extraConfig = ''
+        @notInternal not remote_ip 10.229.0.0/16 127.0.0.0/8 100.64.0.0/10
+        respond @notInternal "Forbidden" 403
+        encode zstd gzip
+        reverse_proxy 127.0.0.1:7891
+      '';
+    };
+
     # This site deliberately has no forward_auth directive: Headscale clients
     # authenticate through their enrolment key and controller policy instead.
     virtualHosts."headscale.net.scetrov.live:8443" = {

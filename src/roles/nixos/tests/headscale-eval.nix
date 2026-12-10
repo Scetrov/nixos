@@ -62,6 +62,7 @@ let
   };
   config = evaluated.config;
   caddyVhost = config.services.caddy.virtualHosts."headscale.net.scetrov.live:8443";
+  dashboardVhost = config.services.caddy.virtualHosts."tailnet.net.scetrov.live";
   scrapeJobs = map (job: job.job_name) config.services.prometheus.scrapeConfigs;
 in
 assert lib.assertMsg (
@@ -92,12 +93,38 @@ assert lib.assertMsg (
   && lib.hasInfix "reverse_proxy 127.0.0.1:8090" caddyVhost.extraConfig
   && !(lib.hasInfix "forward_auth" caddyVhost.extraConfig)
 ) "Headscale ingress must be narrow and bypass generic proxy authentication";
-assert lib.assertMsg (lib.hasInfix "\"acls\": []"
+assert lib.assertMsg (
+  config.services.headscale.settings.oidc.issuer
+  == "https://identity.net.scetrov.live/application/o/headscale/"
+  && config.services.headscale.settings.oidc.pkce.enabled
+  &&
+    config.services.headscale.settings.oidc.client_secret_path
+    == config.age.secrets.headscale_oidc_client_secret.path
+  && config.age.secrets.headscale_oidc_client_secret.owner == "headscale"
+) "Headscale OIDC must use the restricted runtime secret and PKCE";
+assert lib.assertMsg (lib.hasInfix ''"src": ["*"], "dst": ["*:*"]''
   config.environment.etc."headscale/policy.hujson".text
-) "Headscale policy must default-deny traffic";
+) "Headscale policy must allow all joined nodes full tailnet access";
+assert lib.assertMsg (
+  config.services.headplane.enable
+  && config.services.headplane.settings.server.host == "127.0.0.1"
+  && config.services.headplane.settings.server.port == 7891
+  && config.services.headplane.settings.server.cookie_max_age == 86400
+  && config.services.headplane.settings.oidc.disable_api_key_login
+  && config.services.headplane.settings.oidc.use_pkce
+  && config.systemd.services.headplane.serviceConfig.User == "headplane"
+  && config.systemd.services.headplane.serviceConfig.ProtectSystem == "strict"
+  && builtins.elem "headplane-key.service" config.systemd.services.headplane.requires
+  && builtins.elem "headscale-api-key:/var/lib/headplane-credential/api-key" config.systemd.services.headplane.serviceConfig.LoadCredential
+  && config.age.secrets.headplane_oidc_client_secret.owner == "headplane"
+  && config.age.secrets.headplane_cookie_secret.owner == "headplane"
+  && lib.hasInfix "reverse_proxy 127.0.0.1:7891" dashboardVhost.extraConfig
+  && lib.hasInfix "@notInternal" dashboardVhost.extraConfig
+) "Headplane must use restricted OIDC, a separate user and private ingress";
 assert lib.assertMsg (
   builtins.elem "headscale" scrapeJobs
   && builtins.elem "headscale-edge" scrapeJobs
+  && builtins.elem "headplane" scrapeJobs
   && config.services.prometheus.exporters.blackbox.enable
   && config.systemd.services.prometheus.serviceConfig.ExecStart != [ ]
 ) "Headscale metrics and public availability monitoring are required";
