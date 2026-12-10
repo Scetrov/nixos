@@ -36,3 +36,62 @@
         argv: [headscale, nodes, delete, --identifier, '2', --force]
       when: tailnet_nodes_by_id | length == 1
       changed_when: true
+
+    - name: Read Headscale users, nodes and enrolment keys
+      ansible.builtin.command:
+        argv: "{{ item }}"
+      loop:
+        - [headscale, users, list, -o, json]
+        - [headscale, nodes, list, -o, json]
+        - [headscale, preauthkeys, list, -o, json]
+      register: staging_inventory
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Select the obsolete user and associated resources
+      ansible.builtin.set_fact:
+        staging_users_by_id: "{{ (staging_inventory.results[0].stdout | from_json) | selectattr('id', 'equalto', 5) | list }}"
+        staging_users_by_name: "{{ (staging_inventory.results[0].stdout | from_json) | selectattr('name', 'equalto', 'reapers-arsenal') | list }}"
+        staging_user_nodes: "{{ (staging_inventory.results[1].stdout | from_json) | selectattr('user.id', 'equalto', 5) | list }}"
+        staging_user_keys: "{{ (staging_inventory.results[2].stdout | from_json) | selectattr('user.id', 'equalto', 5) | list }}"
+      no_log: true
+
+    - name: Refuse to remove a different user or one with resources
+      ansible.builtin.assert:
+        that:
+          - staging_users_by_id | length <= 1
+          - staging_users_by_name | length <= 1
+          - (staging_users_by_id | length) == (staging_users_by_name | length)
+          - staging_users_by_id | length == 0 or staging_users_by_id[0].name == 'reapers-arsenal'
+          - staging_users_by_name | length == 0 or staging_users_by_name[0].id == 5
+          - staging_user_nodes | length == 0
+          - staging_user_keys | length == 0
+        quiet: true
+        fail_msg: "Staging user identity or associated resources changed; investigate before removal."
+
+    - name: Check for Headplane account links to the staging user
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - >-
+            import sqlite3;
+            c = sqlite3.connect('file:/var/lib/headplane/hp_persist.db?mode=ro', uri=True);
+            print(c.execute('select count(*) from users where headscale_user_id = ?', ('5',)).fetchone()[0])
+      register: staging_headplane_links
+      changed_when: false
+      check_mode: false
+      when: staging_users_by_id | length == 1
+
+    - name: Refuse to leave a dangling Headplane account link
+      ansible.builtin.assert:
+        that: staging_headplane_links.stdout == '0'
+        quiet: true
+      when: staging_users_by_id | length == 1
+
+    - name: Remove the obsolete staging Headscale user
+      ansible.builtin.command:
+        argv: [headscale, users, destroy, --identifier, '5', --force]
+      when: staging_users_by_id | length == 1
+      changed_when: true
