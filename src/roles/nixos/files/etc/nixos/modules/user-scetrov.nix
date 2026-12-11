@@ -45,6 +45,7 @@ in
         git
         gh
         jq
+        just
         gnumake
         go_1_27
         hugo
