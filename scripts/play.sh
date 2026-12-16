@@ -34,7 +34,6 @@ Options:
                                                 with -e miniflux_subscriptions_apply=true; requires enrollment
                            - immich           : Habiki native OIDC, protected recovery secrets and rebuild
                                                 (requires --limit habiki; no channel updates)
-                           - frontier-indexer : Frontier cycle transition, secrets & host configuration
                            - esphome          : ESPHome secret rendering, validation, build, and OTA deploy
                            - secrets          : Secrets generation and deployment
                            - local-dns        : Shared DNS aliases only (existing Fyne/Habiki config)

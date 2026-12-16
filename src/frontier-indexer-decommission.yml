@@ -1,0 +1,86 @@
+---
+# Run only after the Habiki NixOS switch has removed the indexer units.
+# This intentionally does not remove shared images or perform global pruning.
+- name: Remove retired Frontier Indexer state
+  hosts: habiki
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Require explicit confirmation of irreversible state removal
+      ansible.builtin.assert:
+        that:
+          - frontier_indexer_delete_data | default(false) | bool
+          - inventory_hostname == 'habiki'
+        fail_msg: Set frontier_indexer_delete_data=true only after reviewing the Habiki database and completing the NixOS switch.
+
+    - name: Check retired systemd services are not active
+      ansible.builtin.command:
+        argv: [systemctl, is-active, "{{ item }}"]
+      loop:
+        - podman-frontier-indexer.service
+        - podman-frontier-timescaledb.service
+        - frontier-indexer-chain-head-exporter.service
+      register: frontier_retired_units
+      changed_when: false
+      failed_when: frontier_retired_units.rc not in [3, 4]
+
+    - name: Check no retired containers remain
+      ansible.builtin.command:
+        argv: [podman, ps, -a, --filter, "name=^{{ item }}$", --format, "{{ '{{.Names}}' }}"]
+      loop: [frontier-indexer, frontier-timescaledb]
+      register: frontier_retired_containers
+      changed_when: false
+      failed_when: frontier_retired_containers.stdout | trim | length > 0
+
+    - name: Check dedicated network presence
+      ansible.builtin.command:
+        argv: [podman, network, exists, frontier-indexer]
+      register: frontier_network
+      changed_when: false
+      failed_when: frontier_network.rc not in [0, 1]
+
+    - name: Check dedicated network has no remaining containers
+      ansible.builtin.command:
+        argv: [podman, ps, -a, --filter, network=frontier-indexer, --format, "{{ '{{.Names}}' }}"]
+      register: frontier_network_containers
+      changed_when: false
+      failed_when: frontier_network_containers.stdout | trim | length > 0
+      when: frontier_network.rc == 0
+
+    - name: Remove empty dedicated network
+      ansible.builtin.command:
+        argv: [podman, network, rm, frontier-indexer]
+      when: frontier_network.rc == 0
+      changed_when: true
+
+    - name: Delete retired database and host credential
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /var/lib/frontier-indexer
+        - /root/secrets/frontier_indexer_db_password.age
+
+    - name: Check for the retired deployment's cached images
+      ansible.builtin.command:
+        argv: [podman, image, exists, "{{ item }}"]
+      loop:
+        - 2eca8cf7d86d7b52d4662b8a8fe4053ddfe3bcf8bcd152a8092c5350f10f48b2
+        - 1ee2be3250eaae6016e11fbd3768c37a4094aa90c7a7874439da0d51822cbbd8
+      register: frontier_images
+      changed_when: false
+      failed_when: frontier_images.rc not in [0, 1]
+
+    - name: Remove unused retired images without force or global pruning
+      ansible.builtin.command:
+        argv: [podman, image, rm, "{{ item.item }}"]
+      loop: "{{ frontier_images.results }}"
+      when: item.rc == 0
+      changed_when: true
+
+    - name: Delete retired local encrypted credential
+      ansible.builtin.file:
+        path: "{{ playbook_dir }}/roles/secrets/files/secrets/frontier_indexer_db_password.age"
+        state: absent
+      delegate_to: localhost
+      become: false

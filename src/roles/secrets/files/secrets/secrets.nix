@@ -88,7 +88,6 @@ in
   "penpot_secret_key.age".publicKeys = users ++ [ habiki ];
   "penpot_oidc_client_id.age".publicKeys = users ++ [ habiki ];
   "penpot_oidc_client_secret.age".publicKeys = users ++ [ habiki ];
-  "frontier_indexer_db_password.age".publicKeys = users ++ systems;
   "mcp_client_token.age".publicKeys = users ++ systems;
   "garage_rpc_secret.age".publicKeys = users ++ systems;
   "garage_admin_token.age".publicKeys = users ++ systems;

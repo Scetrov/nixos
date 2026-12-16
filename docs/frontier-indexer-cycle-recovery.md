@@ -1,5 +1,26 @@
 # Frontier Indexer Cycle 7 transition and recovery
 
+> **Retired configuration:** Frontier Indexer has moved to a VPS. This document
+> records the former Habiki deployment and is not an active deployment runbook.
+> The Habiki service, metrics route and dashboards are being removed; do not run
+> the historical deployment commands below. Deletion of the old state requires
+> the separately confirmed `src/frontier-indexer-decommission.yml` playbook after
+> a successful Habiki NixOS switch. The old module, tests and maintenance skill
+> remain as historical implementation references, not an enabled service.
+
+The Habiki switch and the cleanup playbook were run during retirement. The
+playbook only deletes the retired state directory, its dedicated encrypted
+credential and two inventoried unused images; it refuses active units,
+containers or a nonempty dedicated network. It does not prune shared images,
+backups, older NixOS generations, Grafana history or off-host data. It is
+idempotent and must not be used to remove any future VPS deployment.
+
+```sh
+ansible-playbook -i src/inventory.yml src/frontier-indexer-decommission.yml \
+  --limit habiki --vault-password-file "$HOME/.ansible/nixos_vault_password" \
+  -e frontier_indexer_delete_data=true
+```
+
 ## Release and ingestion contract
 
 Habiki's declaration in

@@ -42,7 +42,7 @@ lib.mkIf config.services.grafana.enable {
         encode zstd gzip
 
         @auth_routes {
-          path /loki* /tempo* /otlp* /mimir* /prometheus* /pyroscope* /alloy* /frontier-indexer* /oncall*
+          path /loki* /tempo* /otlp* /mimir* /prometheus* /pyroscope* /alloy* /oncall*
           not path /loki/api/v1/push
           not path /mimir/api/v1/push
         }
@@ -111,10 +111,6 @@ lib.mkIf config.services.grafana.enable {
 
         handle_path /alloy* {
           reverse_proxy 127.0.0.1:12345
-        }
-
-        handle_path /frontier-indexer/metrics* {
-          reverse_proxy 127.0.0.1:9184
         }
 
         handle /oncall* {

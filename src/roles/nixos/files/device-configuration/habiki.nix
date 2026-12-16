@@ -9,7 +9,6 @@
     ./modules/xrdp-crl.nix
     ./modules/dependency-track.nix
     ./modules/penpot.nix
-    ./modules/frontier-indexer.nix
     ./modules/forgejo.nix
     ./modules/grafana.nix
     ./modules/immich.nix
@@ -174,13 +173,6 @@
     steamAccount = "ScetrovZomboid";
     adminPasswordFile = config.age.secrets.project_zomboid_admin_password.path;
     joinPasswordFile = config.age.secrets.project_zomboid_join_password.path;
-  };
-  scetrov.services.frontier-indexer = {
-    enable = true;
-    indexerImage = "ghcr.io/algo-net/frontier-indexer:v0.5.0@sha256:1d108d4538522c3bace60f792475bd808e44f09a6bff911c1afce6406811e74f";
-    firstCheckpoint = "387251154";
-    ingestConcurrencyMax = 32;
-    resetSchemaGeneration = 7;
   };
   services.grafana-mcp = {
     enable = true;

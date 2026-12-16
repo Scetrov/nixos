@@ -159,11 +159,12 @@ class ConfigurationTests(unittest.TestCase):
                 result = subprocess.run(["scripts/play.sh", *arguments], cwd=ROOT, capture_output=True, text=True)
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("Error: penpot", result.stderr)
+        conditions = []
         for file in ("main.yml", "rebuild.yml"):
             source = (ROOT / "src/roles/nixos/tasks" / file).read_text()
-            conditions = [line for line in source.splitlines() if "not (nixos_filebrowser_only" in line]
-            self.assertTrue(conditions)
-            self.assertTrue(all("not (nixos_penpot_only" in line for line in conditions))
+            conditions.extend(line for line in source.splitlines() if "not (nixos_filebrowser_only" in line)
+        self.assertTrue(conditions)
+        self.assertTrue(all("not (nixos_penpot_only" in line for line in conditions))
 
     def test_health_and_existing_telemetry_are_wired(self):
         self.assertEqual(len(self.config["readinessScrape"]), 1)

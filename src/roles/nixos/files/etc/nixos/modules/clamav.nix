@@ -11,7 +11,6 @@ let
     "^/var/lib/loki(/|$)"
     "^/var/lib/tempo(/|$)"
     "^/var/lib/pyroscope(/|$)"
-    "^/var/lib/frontier-indexer/timescaledb-data(/|$)"
     "^/var/lib/authentik/postgresql-data(/|$)"
     "^/var/lib/dependency-track/postgresql-data(/|$)"
   ];

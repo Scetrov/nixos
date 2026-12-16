@@ -32,7 +32,6 @@ These are flat folders whose titles contain a literal slash. For Grafana file-pr
 
 ## Phase-One Signal Coverage
 
-- `frontier-indexer`: metrics and logs available now; traces and profiles are not yet present. The service dashboard includes a Loki-backed database setup failure stat; this should remain at `0` once the preflight remediation is deployed.
 - `dependency-track`: metrics and logs available after Prometheus scrape onboarding; traces and profiles are not yet present.
 - `oncall`: logs available now; metrics exporter, traces, and profiles are not yet present.
 - `hermes`: logs and external UI available now; metrics, traces, and profiles are not yet present.
