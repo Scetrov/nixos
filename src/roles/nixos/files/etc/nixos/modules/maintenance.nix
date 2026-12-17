@@ -1,4 +1,9 @@
-{ config, ... }:
+{
+  config,
+  lib,
+  options,
+  ...
+}:
 
 {
   system.autoUpgrade.enable = true;
@@ -19,9 +24,11 @@
 
   boot.tmp.cleanOnBoot = true;
 
-  services.journald.extraConfig = ''
-    SystemMaxUse=500M
-  '';
+  services.journald =
+    if lib.hasAttrByPath [ "services" "journald" "settings" "Journal" ] options then
+      { settings.Journal.SystemMaxUse = "500M"; }
+    else
+      { extraConfig = "SystemMaxUse=500M"; };
 
   systemd.coredump.settings.Coredump = {
     MaxUse = "500M";
