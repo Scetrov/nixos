@@ -71,7 +71,6 @@ in
       unstable.keepassxc
       unstable.obsidian
       unstable.sqlitestudio
-      syncthingtray
       unstable.vscode
       vscode-fhs-devcontainers
     ];
