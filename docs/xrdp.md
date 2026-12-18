@@ -3,8 +3,12 @@
 Bullit provides independent Xfce X11 remote-login sessions; local Plasma remains
 available. XRDP starts Xfce with `SSH_AUTH_SOCK` pointing to GPG Agent's SSH
 socket and imports that setting into the D-Bus and systemd user environments.
-The competing GCR SSH agent is disabled on Bullit. After deployment, reconnect
-the remote session and use `ssh-add -l` to check the agent identities. For
+The competing GCR SSH agent is disabled on Bullit, and the XRDP session disables
+Xfce's own SSH agent before starting the desktop so it does not replace the GPG
+socket. After deployment, log out of Xfce and start a new remote session, then use
+`ssh-add -l` to check the agent identities. Existing terminals retain their old
+socket; in an existing shell, temporarily use
+`export SSH_AUTH_SOCK="$(gpgconf --list-dirs agent-ssh-socket)"`. For
 comparison, run `SSH_AUTH_SOCK="$(gpgconf --list-dirs agent-ssh-socket)" ssh-add -l`.
 
 TLS uses the existing private CA; client trust is **not** changed by CRL

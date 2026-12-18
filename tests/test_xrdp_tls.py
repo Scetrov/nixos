@@ -85,6 +85,20 @@ class RenewalTests(unittest.TestCase):
         self.assertIn("IP Address:10.229.10.10", text)
         self.assertNotIn("CA-key", " ".join(p.name for p in current.iterdir()))
 
+    def test_two_targets_share_issuer_without_sharing_keys(self):
+        self.assertTrue(self.renew())
+        second = self.root / "krdp-tls"
+        self.assertTrue(module.renew(second, self.ca, self.key, self.openssl, os.getgid(),
+                                     state=self.state, publisher=self.publish))
+        first_cert = self.target / "current" / "cert.pem"
+        second_cert = second / "current" / "cert.pem"
+        self.assertNotEqual(self.issuer.serial(first_cert), self.issuer.serial(second_cert))
+        self.assertNotEqual((self.target / "current" / "key.pem").read_bytes(),
+                            (second / "current" / "key.pem").read_bytes())
+        self.assertFalse(self.renew())
+        self.assertFalse(module.renew(second, self.ca, self.key, self.openssl, os.getgid(),
+                                      state=self.state, publisher=self.publish))
+
     def test_noop_repairs_parent_directory_access(self):
         self.renew()
         before = (self.target / "current").readlink()

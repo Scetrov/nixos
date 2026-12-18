@@ -9,6 +9,7 @@
     ./modules/user-scetrov-syncthing.nix
     ./modules/xrdp.nix
     ./modules/xrdp-tls.nix
+    ./modules/krdp.nix
   ];
 
   environment.systemPackages = [ pkgs.cloudflared ];

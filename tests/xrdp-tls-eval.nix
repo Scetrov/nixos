@@ -1,7 +1,8 @@
 # nix-instantiate --eval --strict --expr 'import ./tests/xrdp-tls-eval.nix {}'
 { }:
 let
-  cfg =
+  evaluate =
+    enabled:
     (import <nixpkgs/nixos/lib/eval-config.nix> {
       system = "x86_64-linux";
       modules = [
@@ -24,7 +25,7 @@ let
           config = {
             boot.isContainer = true;
             system.stateVersion = "26.05";
-            services.xrdp.enable = true;
+            services.xrdp.enable = enabled;
             age.secrets = {
               xrdp_ca_cert.path = "/run/agenix/xrdp_ca_cert";
               xrdp_ca_key.path = "/run/agenix/xrdp_ca_key";
@@ -34,10 +35,13 @@ let
         })
       ];
     }).config;
+  cfg = evaluate true;
+  disabled = evaluate false;
   libHas = (import <nixpkgs> { }).lib.hasInfix;
   service = cfg.systemd.services.xrdp;
   renew = cfg.systemd.services.xrdp-tls-renew;
 in
+assert !(builtins.hasAttr "xrdp" disabled.systemd.services);
 assert cfg.services.xrdp.sslCert == "/var/lib/xrdp-tls/current/cert.pem";
 assert cfg.services.xrdp.sslKey == "/var/lib/xrdp-tls/current/key.pem";
 assert builtins.elem "xrdp-tls-renew.service" service.requires;

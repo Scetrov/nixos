@@ -94,7 +94,7 @@ in
     };
   };
 
-  systemd.services.xrdp = {
+  systemd.services.xrdp = lib.mkIf config.services.xrdp.enable {
     after = [ "xrdp-tls-renew.service" ];
     requires = [ "xrdp-tls-renew.service" ];
     # Replace upstream's preStart, which silently generates a self-signed cert
