@@ -33,6 +33,14 @@ Bullit is a Hyper-V VM using
 `hyperv_drm` with no render node; KRdp reports that hardware encoding is not
 automatically selected.
 
+Bullit's `krdp-test-server` sets `KRDP_DISABLE_H264=1` to negotiate RDP
+Progressive graphics instead of AVC420. With KRdp 6.8.4, MSTSC disconnected
+at 5120×2160 and 5120×1600 with H.264, while 3840×1620 worked. Verify both
+native fullscreen and reconnect after the change. A client that does not
+advertise Progressive may fail negotiation. To restore automatic codec selection,
+remove only that environment setting and its test assertion, redeploy Bullit,
+then restart the user service with the lock precautions above.
+
 To revert declaratively, remove the `krdp.nix` import from Bullit's device
 configuration and deploy the targeted NixOS configuration. A reboot or a new
 SDDM session is needed to end the auto-logged-in desktop. Existing XRDP

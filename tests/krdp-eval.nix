@@ -42,6 +42,7 @@ assert issuer.serviceConfig.Group == "krdp-tls";
 assert issuer.serviceConfig.StateDirectoryMode == "0750";
 assert issuer.serviceConfig.ReadWritePaths == [ "/var/lib/xrdp-ca" ];
 assert builtins.elem "krdp-test-lock.service" server.requires;
+assert server.environment.KRDP_DISABLE_H264 == "1";
 assert lib.hasInfix "--mode RemoteAccess" server.serviceConfig.ExecStart;
 assert lib.hasInfix "/var/lib/krdp-tls/current/key.pem" server.serviceConfig.ExecStart;
 assert lib.hasInfix "SystemUserEnabled=true" cfg.environment.etc."xdg/krdpserverrc".text;

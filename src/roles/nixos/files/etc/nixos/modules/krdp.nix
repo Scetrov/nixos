@@ -109,6 +109,8 @@ in
   };
   systemd.user.services.krdp-test-server = {
     description = "KRdp exclusive remote desktop";
+    # Use Progressive graphics: MSTSC disconnects on 5120-wide AVC420 streams.
+    environment.KRDP_DISABLE_H264 = "1";
     wantedBy = [ "plasma-workspace.target" ];
     requires = [ "krdp-test-lock.service" ];
     after = [
