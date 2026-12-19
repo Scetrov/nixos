@@ -12,6 +12,9 @@
     ./modules/krdp.nix
   ];
 
+  # Build Fyne's ARM64 rehearsal guests locally without loading the production Pi.
+  boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
+
   environment.systemPackages = [ pkgs.cloudflared ];
 
   networking = {

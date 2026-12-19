@@ -1,0 +1,20 @@
+---
+- name: Rehearse Fyne offline on the controller only
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  tasks:
+    - name: Require explicit private workspace and local execution
+      ansible.builtin.assert:
+        that:
+          - not ansible_check_mode
+          - ansible_connection == 'local'
+          - workspace is defined and workspace.startswith('/')
+    - name: Build both VM runners from the captured channels
+      ansible.builtin.command:
+        argv: [python3, -B, "{{ playbook_dir }}/rehearse.py", "{{ workspace }}", build]
+    - name: Exercise persistent generations in order
+      ansible.builtin.command:
+        argv: [python3, -B, "{{ playbook_dir }}/rehearse.py", "{{ workspace }}", "{{ item }}"]
+      loop: [baseline, upgrade, target, rollback, restored, repeat, final]
