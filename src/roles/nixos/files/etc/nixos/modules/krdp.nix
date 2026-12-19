@@ -1,6 +1,5 @@
 {
   config,
-  lib,
   pkgs,
   ...
 }:
@@ -19,7 +18,12 @@ let
   '';
 in
 {
-  services.xrdp.enable = lib.mkForce false;
+  # Preserve the existing issuer and CRL identity for KRdp certificates.
+  age.secrets.xrdp_ca_cert.file = /root/secrets/xrdp_ca_cert.age;
+  age.secrets.xrdp_ca_key.file = /root/secrets/xrdp_ca_key.age;
+  age.secrets.xrdp_crl_publisher_key.file = /root/secrets/xrdp_crl_publisher_key.age;
+  systemd.tmpfiles.rules = [ "d /var/lib/xrdp-ca 0700 root root -" ];
+
   services.displayManager = {
     sddm.enable = true;
     defaultSession = "plasma";
@@ -32,8 +36,7 @@ in
   environment.systemPackages = [ pkgs.kdePackages.krdp ];
   networking.firewall.allowedTCPPorts = [ 3389 ];
 
-  # Preserve the existing XRDP key's group across this temporary test so that
-  # reverting does not strand its private key under an unassigned numeric GID.
+  # Reserve the old key's GID until its on-disk state is retired securely.
   users.groups.xrdp.gid = 991;
   users.groups.krdp-tls = { };
   users.users.scetrov.extraGroups = [ "krdp-tls" ];
@@ -119,7 +122,7 @@ in
     ];
     unitConfig.ConditionUser = "scetrov";
     serviceConfig = {
-      ExecStart = "${pkgs.kdePackages.krdp}/bin/krdpserver --plasma --mode RemoteAccess --certificate /var/lib/krdp-tls/current/cert.pem --certificate-key /var/lib/krdp-tls/current/key.pem";
+      ExecStart = "${pkgs.kdePackages.krdp}/bin/krdpserver --mode RemoteAccess --certificate /var/lib/krdp-tls/current/cert.pem --certificate-key /var/lib/krdp-tls/current/key.pem";
       Restart = "on-abnormal";
     };
   };

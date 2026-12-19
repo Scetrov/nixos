@@ -1,5 +1,5 @@
 # Ordered, narrow deployment: initialize/protect issuer state, configure the
-# public receiver and DNS, then activate the HTTPS-CDP-bearing XRDP leaf.
+# public receiver and DNS, then activate the HTTPS-CDP-bearing KRdp leaf.
 - name: Prepare Bullit issuer state and publisher credential
   hosts: bullit
   gather_facts: false
@@ -210,11 +210,11 @@
         owner: root
         group: root
         mode: '0644'
-      loop: [xrdp-tls.nix, xrdp-tls-renew.py, local-networking.nix]
+      loop: [krdp.nix, xrdp-tls-renew.py, local-networking.nix]
     - name: Clear a previous failed PKI attempt before Bullit activation
       become: true
       ansible.builtin.command:
-        argv: [systemctl, reset-failed, xrdp-tls-renew.service]
+        argv: [systemctl, reset-failed, krdp-tls-renew.service]
       when: not ansible_check_mode
     - name: Activate Bullit without channel updates or unrelated provisioning
       become: true
@@ -224,12 +224,12 @@
     - name: Refresh CRL and remote backup before certificate activation
       become: true
       ansible.builtin.systemd_service:
-        name: xrdp-tls-renew.service
+        name: krdp-tls-renew.service
         state: started
       when: not ansible_check_mode
-    - name: Wait for the queued listener-only restart
+    - name: Verify the KRdp certificate renewal timer is active
       ansible.builtin.command:
-        argv: [systemctl, is-active, xrdp.service, xrdp-sesman.service, xrdp-tls-renew.timer]
+        argv: [systemctl, is-active, krdp-tls-renew.timer]
       register: pki_listener
       until: pki_listener.rc == 0
       retries: 10

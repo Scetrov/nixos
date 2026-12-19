@@ -1,15 +1,9 @@
-# Bullit XRDP PKI
+# Bullit remote desktop PKI
 
-Bullit provides independent Xfce X11 remote-login sessions; local Plasma remains
-available. XRDP starts Xfce with `SSH_AUTH_SOCK` pointing to GPG Agent's SSH
-socket and imports that setting into the D-Bus and systemd user environments.
-The competing GCR SSH agent is disabled on Bullit, and the XRDP session disables
-Xfce's own SSH agent before starting the desktop so it does not replace the GPG
-socket. After deployment, log out of Xfce and start a new remote session, then use
-`ssh-add -l` to check the agent identities. Existing terminals retain their old
-socket; in an existing shell, temporarily use
-`export SSH_AUTH_SOCK="$(gpgconf --list-dirs agent-ssh-socket)"`. For
-comparison, run `SSH_AUTH_SOCK="$(gpgconf --list-dirs agent-ssh-socket)" ssh-add -l`.
+Bullit uses [KRdp on Plasma](krdp-test.md); XRDP and its Xfce session are no
+longer configured. The CA, issuer state, CRL endpoint and related identifiers
+retain their historical `xrdp` names because KRdp depends on them. Do not delete
+or reinitialize them as part of removing XRDP.
 
 TLS uses the existing private CA; client trust is **not** changed by CRL
 publication.
@@ -22,7 +16,7 @@ publication.
   Bullit's host key (`devenv` in `secrets.nix`), not Habiki or Fyne.
 - The CA private key stays `0400 root:root` on Bullit. Root compromise of Bullit
   can issue certificates trusted by clients of this CA. Use this CA only for
-  XRDP, not as a general-purpose trust anchor.
+  Bullit remote desktop, not as a general-purpose trust anchor.
 - Import only [`certs/bullit-xrdp-ca.crt`](certs/bullit-xrdp-ca.crt) into clients'
   trusted root store, verifying this SHA-256 fingerprint independently:
 
@@ -36,10 +30,10 @@ Do not disable certificate validation or revocation checking to hide warnings.
 
 ## Issuance and publication contract
 
-`xrdp-tls-renew.service` serializes operations using a filesystem lock. Its
+`krdp-tls-renew.service` serializes operations using a filesystem lock. Its
 persistent daily timer has up to one hour jitter; preparation also runs before
-XRDP starts. Agenix on this host decrypts during activation, not through an
-`agenix.service` dependency. Root performs signing; xrdp cannot read issuer state.
+the display manager. Agenix on this host decrypts during activation. Root
+performs signing; the remote desktop user cannot read issuer state.
 
 The durable OpenSSL CA database is `/var/lib/xrdp-ca` (`0700`), separate from
 runtime agenix material and the TLS pair. Missing/partial state or a different
@@ -71,12 +65,11 @@ on Habiki to simplify distribution.
 
 After SFTP succeeds, the issuer retrieves the exact CRL over trusted HTTPS with
 no proxy/redirect/authentication fallback, requiring byte-for-byte agreement.
-Only then may it atomically replace `/var/lib/xrdp-tls/current`. The key is
-`0640 root:xrdp`; current and preceding generations are retained. The parent
-must remain `0750 root:xrdp` even on a no-op renewal: systemd's directory ownership
-must agree with that group. Publication failure leaves the previous pair intact.
-A listener-only restart is queued after replacement; sesman is never restarted.
-Verify the queued listener restart, not merely the preparation unit's success.
+Only then may it atomically replace `/var/lib/krdp-tls/current`. The key is
+`0640 root:krdp-tls`; current and preceding generations are retained. The parent
+must remain `0750 root:krdp-tls`. Publication failure leaves the previous pair
+intact. Renewal does not automatically restart KRdp; follow the lock precautions
+in the [KRdp runbook](krdp-test.md) when restarting it.
 
 **Availability:** startup requires Habiki publication to succeed. Ongoing desktop
 sessions are not intentionally terminated when a later refresh fails. Windows
@@ -123,7 +116,9 @@ nix-shell -p 'python3.withPackages (p: [ p.pyyaml ])' \
 ./scripts/play.sh --limit bullit,habiki,fyne --tags xrdp-pki
 ```
 
-The ordered playbook copies only PKI/observability modules and required aliases,
+First deploy Bullit's updated device configuration with the targeted NixOS
+workflow; the PKI playbook does not update that import list. The ordered
+playbook copies only PKI/observability modules and required aliases,
 updates no channels, invokes no OpenTofu, and runs no unrelated provisioning or
 blanket container restarts. It activates complete host configurations, so review
 drift first. Fyne uses only the existing DNS-only role. Scope and ordering
@@ -140,7 +135,7 @@ be removed only after those records are imported and backed up.
 
 For a compromised leaf, preserve the certificate, record revocation using the
 issuer CLI's `revoke --revoke-cert <certificate>` action, then immediately run
-`xrdp-tls-renew.service` through a targeted Ansible systemd task. The action uses
+`krdp-tls-renew.service` through a targeted Ansible systemd task. The action uses
 the same lock/database as renewal. If the current leaf was revoked, a replacement
 is issued and activated only after successful CRL/backup publication. Verify the
 HTTPS CRL and actual listener. Human/operator mutation must remain automated;
@@ -177,13 +172,13 @@ nonempty database automatically; preserve failed state for incident analysis.
 
 ```sh
 nix-shell -p openssl --run 'python3 -m unittest discover -s tests -p test_xrdp_tls.py -v'
-nix-instantiate --eval --strict --expr 'import ./tests/xrdp-tls-eval.nix {}'
+nix-instantiate --eval --strict --expr 'import ./tests/krdp-eval.nix {}'
 nix-instantiate --eval --strict --expr '(import ./tests/xrdp-pki-eval.nix {}).passed'
 nix-build --no-out-link --expr '(import ./tests/xrdp-pki-eval.nix {}).caddySyntax'
 pre-commit run --all-files
 ```
 
-Check both normal and repeated systemd renewal, xrdp-user certificate/key access,
+Check both normal and repeated systemd renewal, KRdp-user certificate/key access,
 CRL/backup signatures and metrics. A real RDP-negotiated TLS handshake is required;
 plain `openssl s_client -connect ...:3389` is not an adequate probe. Check wrong
 hostname/untrusted CA rejection and legacy non-TLS rejection as well as success.

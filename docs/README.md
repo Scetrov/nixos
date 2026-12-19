@@ -35,9 +35,9 @@ they are not fresh health checks or certification of untested clients.
   Minecraft bucket, credential boundaries and recovery limits.
 - [Shared PostgreSQL TLS](postgresql-tls.md): verified clients, certificate
   renewal and non-destructive recovery.
-- [Bullit KRdp test](krdp-test.md): exclusive Plasma remote access, TLS and
+- [Bullit KRdp remote desktop](krdp-test.md): exclusive Plasma remote access, TLS and
   known locking and hardware-encoding limitations.
-- [Bullit XRDP TLS](xrdp.md): private CA trust, unattended certificate renewal,
+- [Bullit remote desktop PKI](xrdp.md): private CA trust, unattended certificate renewal,
   targeted deployment and client enrollment.
 - [Maintenance](maintenance.md): dependency integrity/release policy, stateful
   upgrades and retained recovery assets, declarative Rust/Cargo tooling.

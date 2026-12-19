@@ -7,8 +7,6 @@
     ./modules/plasma6.nix
     ./modules/user-scetrov-gui.nix
     ./modules/user-scetrov-syncthing.nix
-    ./modules/xrdp.nix
-    ./modules/xrdp-tls.nix
     ./modules/krdp.nix
   ];
 
