@@ -41,6 +41,7 @@ they are not fresh health checks or certification of untested clients.
   targeted deployment and client enrollment.
 - [Maintenance](maintenance.md): dependency integrity/release policy, stateful
   upgrades and retained recovery assets, declarative Rust/Cargo tooling.
+- [Habiki NixOS 26.11 upgrade plan](nixos/26.11/habiki-upgrade-plan.md): backup, rehearsal, recovery and acceptance gates (not yet executed).
 - [Sui maintenance](sui-maintenance.md): pinned discovery-only timer on Habiki.
 - [Frontier Indexer retirement](frontier-indexer-cycle-recovery.md): removal of the former Habiki deployment and its data.
 - [Project Zomboid operations](project-zomboid.md): private co-op profile,

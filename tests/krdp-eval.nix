@@ -45,6 +45,9 @@ assert !cfg.services.xrdp.enable;
 assert !cfg.services.xserver.desktopManager.xfce.enable;
 assert !cfg.programs.kde-pim.enable;
 assert ghostty.overrideStrategy == "asDropin";
+# Inherit the user manager's login PATH rather than replacing it with Nix store tools.
+assert ghostty.path == [ ];
+assert !(ghostty.environment ? PATH);
 assert ghostty.serviceConfig.EnvironmentFile == "-%t/ghostty-plasma.env";
 assert ghostty.serviceConfig ? ExecStartPre;
 assert !(ghostty.serviceConfig ? ExecStart);

@@ -78,10 +78,13 @@ app-com.mitchellh.ghostty.service` for `Gtk: Failed to open display`. On Bullit
 the user manager lost `WAYLAND_DISPLAY` while Plasma remained active. The
 `plasma6.nix` Ghostty drop-in refreshes `%t/ghostty-plasma.env` before each
 service start using only the running Plasma shell's numbered, user-owned Wayland
-socket. It does not change the shared session environment. Check `systemctl
---user cat app-com.mitchellh.ghostty.service` for the drop-in. Test a fresh
-launch after logout or reboot; opening a window in an existing instance does
-not exercise the startup hook.
+socket. It does not change the shared session environment. The drop-in also
+leaves PATH unset so Ghostty inherits the user manager's login PATH rather than
+a restricted Nix store tool list. Check `systemctl --user cat
+app-com.mitchellh.ghostty.service` for the drop-in and `systemctl --user
+show-environment` for the manager's PATH. Test a fresh launch after logout or
+reboot; opening a window in an existing instance does not exercise the startup
+hook. In the new terminal, verify `command -v nvim sudo nixos-rebuild`.
 
 ## Rollback
 

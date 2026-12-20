@@ -27,6 +27,8 @@
   # systemd rereads EnvironmentFile after ExecStartPre, before Ghostty starts.
   systemd.user.services."app-com.mitchellh.ghostty" = {
     overrideStrategy = "asDropin";
+    # Do not replace the user manager's login PATH with systemd's default tool set.
+    path = lib.mkForce [ ];
     serviceConfig = {
       EnvironmentFile = "-%t/ghostty-plasma.env";
       ExecStartPre = pkgs.writeShellScript "ghostty-plasma-display" ''
