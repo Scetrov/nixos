@@ -1,7 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export PATH=/run/current-system/sw/bin
-trap 'echo REHEARSAL_FAILED; systemctl --failed --no-pager; systemctl poweroff --no-block' EXIT
+failed() {
+  echo REHEARSAL_FAILED
+  systemctl --failed --no-pager || true
+  ip -brief address || true
+  journalctl -b -n 25 --no-pager -u network-addresses-eth0 -u NetworkManager || true
+  journalctl -b -n 10 --no-pager -u blocky || true
+  systemctl poweroff --no-block
+}
+trap failed EXIT
 profile=/nix/var/nix/profiles/system
 current=/run/current-system
 for arg in $(cat /proc/cmdline); do

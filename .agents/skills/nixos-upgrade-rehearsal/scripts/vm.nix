@@ -28,7 +28,12 @@ let
         disabledModules = [ (source + "/hardware-configuration.nix") ];
         nixpkgs.hostPlatform = "aarch64-linux";
         boot.loader.generic-extlinux-compatible.enable = lib.mkForce false;
-        networking.useDHCP = lib.mkForce false;
+        networking = {
+          useDHCP = lib.mkForce false;
+          usePredictableInterfaceNames = false;
+          # Keep the scripted static addresses when NetworkManager restarts on a live switch.
+          networkmanager.unmanaged = [ "interface-name:eth0" ];
+        };
         virtualisation = {
           host.pkgs = host;
           memorySize = 4096;
@@ -66,6 +71,11 @@ let
           "f /run/agenix/loki_token 0400 alloy alloy - rehearsal-only"
           "f /var/lib/grafana-edge-monitor/discord-webhook 0400 root root - https://example.invalid/disabled"
         ];
+        # Blocky binds the static address, which can appear after its retry budget under TCG.
+        systemd.services.blocky = {
+          requires = [ "network-addresses-eth0.service" ];
+          after = [ "network-addresses-eth0.service" ];
+        };
         # Local hosts and inline policies still run; no downloading feeds.
         services.blocky.settings = {
           blocking.denylists = lib.mkForce (
