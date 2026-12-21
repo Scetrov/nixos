@@ -10,8 +10,9 @@
         http_listen_port = 3200;
       };
       distributor.receivers.otlp.protocols = {
-        grpc.endpoint = "127.0.0.1:4317";
-        http.endpoint = "127.0.0.1:4318";
+        # Alloy owns the standard OTLP ports; Tempo listens on private backend ports.
+        grpc.endpoint = "127.0.0.1:14317";
+        http.endpoint = "127.0.0.1:14318";
       };
       metrics_generator = {
         registry.external_labels = {

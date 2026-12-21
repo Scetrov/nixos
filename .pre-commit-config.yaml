@@ -46,7 +46,7 @@ repos:
         entry: python3 -m unittest scripts.tests.test_tempo_configuration
         language: system
         pass_filenames: false
-        files: ^(src/roles/nixos/files/etc/nixos/modules/tempo\.nix|scripts/tests/test_tempo_configuration\.py|tests/tempo-eval\.nix)$
+        files: ^(src/roles/nixos/files/etc/nixos/modules/(tempo|alloy)\.nix|scripts/tests/test_tempo_configuration\.py|tests/tempo-eval\.nix)$
 
       - id: authentik-group-preservation
         name: Authentik blueprint group ownership

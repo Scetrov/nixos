@@ -1,6 +1,6 @@
 # Habiki: NixOS 26.05 → 26.11 upgrade plan
 
-**Status: 26.11 activated on 2026-12-21; switch reported failure because Tempo is down. A Tempo fix is prepared but not yet deployed. No reboot or VM rehearsal has been performed.** This covers the host OS upgrade and its effects on existing services, not unrelated application upgrades or a permanent backup service. Unchecked boxes remain unverified, not claims of completion. The operator accepted a best-effort encrypted backup without restore testing; the Hermes and Forgejo mirror gaps are noted below. Console access is available according to the operator, but its practical recovery path remains untested.
+**Status: 26.11 activated on 2026-12-21; Tempo remains unhealthy due to an OTLP port conflict. A trace-pipeline fix is prepared but not yet deployed. No reboot or VM rehearsal has been performed.** This covers the host OS upgrade and its effects on existing services, not unrelated application upgrades or a permanent backup service. Unchecked boxes remain unverified, not claims of completion. The operator accepted a best-effort encrypted backup without restore testing; the Hermes and Forgejo mirror gaps are noted below. Console access is available according to the operator, but its practical recovery path remains untested.
 
 ## Baseline and scope
 
@@ -94,8 +94,9 @@ The executing agent records timestamp, command or test, expected versus actual r
   then registers the 26.11 channel URL without updating the channel profile.
   Component-only normal rebuilds refuse to use a stale 26.05 channel. The
   automation passed the real derivation-match check and switched to the reviewed
-  system, but the switch returned nonzero because Tempo failed. A comparison of
-  142 live `/etc/nixos` files
+  system, but the switch returned nonzero because Tempo failed. A subsequent
+  Tempo 3 configuration switch succeeded, but Tempo was not ready because Alloy
+  already owned the OTLP ports. A comparison of 142 live `/etc/nixos` files
   against the candidate found no differences other than the intended ACME
   change; the candidate ACME template matched the current local template.
 - Evaluation exposed the removed ACME `dnsPropagationCheck` option. The local
@@ -133,17 +134,20 @@ The executing agent records timestamp, command or test, expected versus actual r
 The operator approved the switch on 2026-12-21. Habiki's durable
 `nixos_current_version` in `src/inventory.yml` is `26.11`; the guard refuses an
 extra-variable-only override. The initial switch activated 26.11 but failed
-because the Tempo 2 configuration is incompatible with Tempo 3. The corrected
-Tempo 3 candidate is GC-rooted at
-`/home/scetrov/.local/state/nixos-candidates/habiki-26.11-3221-tempo3` on Bullit;
-its configuration passed an isolated readiness, trace-ingestion and query test.
+because the Tempo 2 configuration is incompatible with Tempo 3. A subsequent
+Tempo 3 switch exposed a pre-existing OTLP listener collision: Alloy and Tempo
+both used ports 4317/4318, and Alloy's exporter pointed back to its own receiver.
+The trace-pipeline correction moves Tempo to loopback ports 14317/14318 while
+retaining Alloy's public-facing loopback ports. The corrected candidate is
+GC-rooted at `/home/scetrov/.local/state/nixos-candidates/habiki-26.11-3221-traces`
+on Bullit; an isolated Alloy-to-Tempo trace ingestion and query test passed.
 
 With the corrected candidate still GC-rooted on Bullit, the guarded invocation is:
 
 ```bash
 ./scripts/play.sh --habiki-prebuilt --limit habiki --tags nixos -- \
   -e nixos_prebuilt_confirm=true \
-  -e nixos_prebuilt_system=/nix/store/ix8hnzh24iqmmgkmw6a3nlgp0fa4fnzb-nixos-system-habiki-26.11.3221.1fbe61b5b277 \
+  -e nixos_prebuilt_system=/nix/store/fi857rys8q6vybvciqih25dk2xk7p5m1-nixos-system-habiki-26.11.3221.1fbe61b5b277 \
   -e nixos_prebuilt_nixpkgs=/nix/store/hb5z3q8kr5yz1j4vjyc6y4w04c8icq3n-nixos-26.11/nixos
 ```
 

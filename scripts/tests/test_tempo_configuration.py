@@ -21,7 +21,9 @@ class TempoConfigurationTests(unittest.TestCase):
         settings = evaluated["settings"]
         self.assertEqual(settings["storage"]["trace"]["local"]["path"], "/var/lib/tempo/blocks")
         self.assertEqual(settings["storage"]["trace"]["wal"]["path"], "/var/lib/tempo/wal")
-        self.assertEqual(settings["distributor"]["receivers"]["otlp"]["protocols"]["http"]["endpoint"], "127.0.0.1:4318")
+        receivers = settings["distributor"]["receivers"]["otlp"]["protocols"]
+        self.assertEqual(receivers["grpc"]["endpoint"], "127.0.0.1:14317")
+        self.assertEqual(receivers["http"]["endpoint"], "127.0.0.1:14318")
         if int(evaluated["version"].split(".")[0]) < 3:
             self.assertEqual(settings["ingester"]["max_block_duration"], "5m")
             self.assertEqual(settings["compactor"]["compaction"]["block_retention"], "168h")
@@ -41,6 +43,14 @@ class TempoConfigurationTests(unittest.TestCase):
                     fixture.write_text(json.dumps(settings))
                     subprocess.run([str(binary), f"-config.file={fixture}", "-config.verify=true"],
                                    capture_output=True, text=True, timeout=30, check=True)
+
+    def test_alloy_receives_standard_otlp_and_exports_to_tempo_backend(self):
+        source = (ROOT / "src/roles/nixos/files/etc/nixos/modules/alloy.nix").read_text()
+        receiver = source.split('otelcol.receiver.otlp "ingest" {', 1)[1].split('otelcol.exporter.otlphttp "tempo" {', 1)[0]
+        exporter = source.split('otelcol.exporter.otlphttp "tempo" {', 1)[1].split('\n    }', 1)[0]
+        self.assertIn('endpoint = "127.0.0.1:4317"', receiver)
+        self.assertIn('endpoint = "127.0.0.1:4318"', receiver)
+        self.assertIn('endpoint = "http://127.0.0.1:14318"', exporter)
 
 
 if __name__ == "__main__":

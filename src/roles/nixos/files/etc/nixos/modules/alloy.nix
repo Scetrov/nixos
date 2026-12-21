@@ -327,7 +327,7 @@
 
     otelcol.exporter.otlphttp "tempo" {
       client {
-        endpoint = "http://127.0.0.1:4318"
+        endpoint = "http://127.0.0.1:14318"
 
         tls {
           insecure             = true

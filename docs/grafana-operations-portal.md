@@ -16,12 +16,15 @@ older packages and uses the Tempo 3.x monolithic backend scheduler, worker and
 live-store paths for newer packages. Both paths retain a seven-day block
 retention setting. Tempo 3's new state paths are under `/var/lib/tempo`, the
 NixOS service's writable state directory; the old ingester block size and
-flush-duration settings have no direct equivalent in the migration tool.
+flush-duration settings have no direct equivalent in the migration tool. Alloy
+receives OTLP on loopback ports 4317/4318 and exports to Tempo's distinct
+loopback HTTP port 14318; Tempo's loopback gRPC receiver is 14317. Caddy's OTLP
+route continues to reach Alloy on 4318.
 
 During the 2026-12-21 Habiki upgrade, the initial Tempo 3 start failed because
 its old configuration contained removed 2.x fields. The corrected config
-passed Tempo's verification and an isolated synthetic trace ingestion/query
-test; the live repair and production trace verification are tracked in the
+passed Tempo's verification and an isolated Alloy-to-Tempo synthetic trace
+ingestion/query test; the live repair and production trace verification are tracked in the
 [upgrade plan](nixos/26.11/habiki-upgrade-plan.md).
 
 ## Folder Structure
