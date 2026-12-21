@@ -42,6 +42,9 @@
     use_ssh_args: true
     rsync_opts:
       - "--exclude=*.j2"
+      # Local test runs create interpreter-specific bytecode that is not a
+      # declarative NixOS input and must not perturb a reviewed build.
+      - "--exclude=__pycache__/"
       - "--chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r"
 
 # The catalogue stays authoritative at repository root; copy public inputs into

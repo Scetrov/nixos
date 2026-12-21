@@ -32,6 +32,26 @@ class WorkflowStructureTests(unittest.TestCase):
             self.assertIn("nixos_prebuilt_system", block)
 
 
+@unittest.skipUnless(shutil.which("rsync"), "rsync is required")
+class NixosSyncTests(unittest.TestCase):
+    def test_python_bytecode_is_excluded_without_deleting_existing_cache(self):
+        sync = (ROOT / "src/roles/nixos/tasks/sync.yml").read_text()
+        self.assertIn('"--exclude=__pycache__/"', sync)
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            source, target = base / "source", base / "target"
+            (source / "modules/__pycache__").mkdir(parents=True)
+            (target / "modules/__pycache__").mkdir(parents=True)
+            (source / "modules/__pycache__/generated.pyc").write_bytes(b"fixture")
+            (source / "modules/example.nix").write_text("{}\n")
+            existing = target / "modules/__pycache__/existing.pyc"
+            existing.write_bytes(b"existing")
+            subprocess.run(["rsync", "-r", "--delete", "--exclude=*.j2", "--exclude=__pycache__/", f"{source}/", f"{target}/"], check=True, timeout=20)
+            self.assertTrue(existing.exists())
+            self.assertFalse((target / "modules/__pycache__/generated.pyc").exists())
+            self.assertTrue((target / "modules/example.nix").exists())
+
+
 @unittest.skipUnless(shutil.which("ansible-playbook"), "Ansible is required")
 class PrebuiltGuardTests(unittest.TestCase):
     def run_guard(self, overrides=None, *, durable_version="26.11", limit=True, tags="nixos", host="habiki"):
