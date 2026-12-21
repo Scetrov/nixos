@@ -48,6 +48,13 @@ repos:
         pass_filenames: false
         files: ^(src/roles/nixos/files/etc/nixos/modules/grafana\.nix|scripts/tests/test_grafana_datasource_plugins\.py|tests/grafana-eval\.nix)$
 
+      - id: pyroscope-configuration
+        name: Pyroscope internal gRPC configuration
+        entry: python3 -m unittest scripts.tests.test_pyroscope_configuration
+        language: system
+        pass_filenames: false
+        files: ^(src/roles/nixos/files/etc/nixos/modules/pyroscope\.nix|scripts/tests/test_pyroscope_configuration\.py|tests/pyroscope-eval\.nix)$
+
       - id: tempo-configuration
         name: Tempo major-version configuration
         entry: python3 -m unittest scripts.tests.test_tempo_configuration

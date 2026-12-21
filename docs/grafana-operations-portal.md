@@ -35,6 +35,16 @@ passed Tempo's verification and an isolated Alloy-to-Tempo synthetic trace
 ingestion/query test; the live repair and production trace verification are tracked in the
 [upgrade plan](nixos/26.11/habiki-upgrade-plan.md).
 
+## Pyroscope internal gRPC
+
+Pyroscope 2's metastore and query-backend clients target its loopback gRPC
+listener on port 4041. Their defaults target port 9095, which is Tempo's gRPC
+listener on Habiki and produces `unknown service metastore.v1.CompactionService`
+errors. The NixOS configuration sets those addresses explicitly for Pyroscope
+2; Pyroscope 1 keeps its previous configuration. An isolated Pyroscope 2
+fixture reached readiness with the corrected addresses; live verification is
+tracked in the [upgrade plan](nixos/26.11/habiki-upgrade-plan.md).
+
 ## Folder Structure
 
 - `Operations / Platform`: shared entrypoints and fleet-wide health dashboards.
