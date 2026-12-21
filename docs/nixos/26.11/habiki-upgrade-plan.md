@@ -1,6 +1,6 @@
 # Habiki: NixOS 26.05 → 26.11 upgrade plan
 
-**Status: 26.11 activated on 2026-12-21; Tempo, the trace pipeline and Grafana's Loki/Prometheus/Tempo datasources are healthy. Pyroscope's internal clients target Tempo's gRPC port; a correction is prepared but not yet deployed. No reboot or VM rehearsal has been performed.** This covers the host OS upgrade and its effects on existing services, not unrelated application upgrades or a permanent backup service. Unchecked boxes remain unverified, not claims of completion. The operator accepted a best-effort encrypted backup without restore testing; the Hermes and Forgejo mirror gaps are noted below. Console access is available according to the operator, but its practical recovery path remains untested.
+**Status: 26.11 activated on 2026-12-21; Tempo, Pyroscope, the trace pipeline and Grafana's Loki/Prometheus/Tempo datasources are healthy. Grafana's Pyroscope datasource plugin is missing; a correction is prepared but not yet deployed. No reboot or VM rehearsal has been performed.** This covers the host OS upgrade and its effects on existing services, not unrelated application upgrades or a permanent backup service. Unchecked boxes remain unverified, not claims of completion. The operator accepted a best-effort encrypted backup without restore testing; the Hermes and Forgejo mirror gaps are noted below. Console access is available according to the operator, but its practical recovery path remains untested.
 
 ## Baseline and scope
 
@@ -100,8 +100,10 @@ The executing agent records timestamp, command or test, expected versus actual r
   live Alloy-to-Tempo synthetic trace test passed. Grafana's health endpoint
   returned success, but Loki, Prometheus/Mimir and Tempo queries reported
   `Plugin not registered`. The datasource-plugin correction was deployed and
-  all four Grafana datasource health checks passed. Pyroscope 2 still sends
-  internal client requests to Tempo's gRPC port; a correction is prepared.
+  all four Grafana datasource health checks passed. Pyroscope 2 then exposed
+  an internal gRPC port collision; its correction was deployed and its
+  readiness and label-query checks passed. Grafana's separate Pyroscope
+  datasource plugin is missing; a signed, checksum-pinned correction is prepared.
   A comparison of 142 live `/etc/nixos` files
   against the candidate found no differences other than the intended ACME
   change; the candidate ACME template matched the current local template.
@@ -147,18 +149,20 @@ The deployed trace-pipeline correction moves Tempo to loopback ports 14317/14318
 while retaining Alloy's standard loopback ingestion ports; both isolated and
 live Alloy-to-Tempo trace ingestion and query tests passed. The Grafana
 datasource-plugin correction was deployed and Loki, Prometheus, Mimir and
-Tempo datasource health checks passed. Pyroscope 2's internal clients still
-point to Tempo's gRPC listener, causing repeated metastore errors. The prepared
-Pyroscope correction is GC-rooted at
-`/home/scetrov/.local/state/nixos-candidates/habiki-26.11-3221-pyroscope` on
-Bullit; an isolated Pyroscope 2 instance reached readiness with the fix.
+Tempo datasource health checks passed. Pyroscope 2's internal gRPC correction
+was deployed; readiness and its LabelNames API passed without metastore client
+errors. Grafana's separate Pyroscope datasource plugin is missing in this
+nixpkgs revision. The prepared signed, checksum-pinned plugin candidate is
+GC-rooted at `/home/scetrov/.local/state/nixos-candidates/habiki-26.11-3221-pyro-datasource`
+on Bullit; an isolated Grafana instance using that plugin successfully queried
+Habiki's Pyroscope.
 
 With the corrected candidate still GC-rooted on Bullit, the guarded invocation is:
 
 ```bash
 ./scripts/play.sh --habiki-prebuilt --limit habiki --tags nixos -- \
   -e nixos_prebuilt_confirm=true \
-  -e nixos_prebuilt_system=/nix/store/6ij6j7vrm0274hr8zb15jk4v97lxvb9b-nixos-system-habiki-26.11.3221.1fbe61b5b277 \
+  -e nixos_prebuilt_system=/nix/store/z9l493si58nsi8rhrzzqffs8h7kcv163-nixos-system-habiki-26.11.3221.1fbe61b5b277 \
   -e nixos_prebuilt_nixpkgs=/nix/store/hb5z3q8kr5yz1j4vjyc6y4w04c8icq3n-nixos-26.11/nixos
 ```
 

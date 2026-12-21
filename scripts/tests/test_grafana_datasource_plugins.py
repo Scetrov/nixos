@@ -19,7 +19,7 @@ class GrafanaDatasourcePluginTests(unittest.TestCase):
         config = json.loads(result.stdout)
         self.assertTrue({"loki", "prometheus", "tempo"}.issubset(config["datasourceTypes"]))
         major, minor = (int(part) for part in config["version"].split(".")[:2])
-        required = {"loki", "prometheus", "tempo"}
+        required = {"loki", "prometheus", "tempo", "grafana-pyroscope-datasource"}
         if (major, minor) >= (13, 3):
             self.assertTrue(required.issubset(set(config["plugins"])), config["plugins"])
         else:

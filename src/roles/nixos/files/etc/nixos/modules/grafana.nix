@@ -5,6 +5,22 @@
   ...
 }:
 
+let
+  # This nixpkgs revision packages the Pyroscope app but not its split
+  # datasource. Pin Grafana's signed x86_64 datasource release.
+  pyroscopeDatasource = pkgs.grafanaPlugins.grafanaPlugin {
+    pname = "grafana-pyroscope-datasource";
+    version = "13.0.11";
+    packages."linux-amd64" = {
+      url = "https://grafana.com/api/plugins/grafana-pyroscope-datasource/versions/13.0.11/download?os=linux&arch=amd64";
+      hash = "sha256-WKOldM5AX1MiP1MQRlGbqxqc8hA7U36yLsJoBjHX2bw=";
+    };
+    meta = {
+      description = "Grafana Pyroscope datasource";
+      license = lib.licenses.agpl3Only;
+    };
+  };
+in
 {
   age.secrets.grafana_authentik_client_id.file = /root/secrets/grafana_authentik_client_id.age;
   age.secrets.grafana_authentik_client_secret.file = /root/secrets/grafana_authentik_client_secret.age;
@@ -48,6 +64,7 @@
           loki
           prometheus
           tempo
+          pyroscopeDatasource
         ]
       );
     settings = {

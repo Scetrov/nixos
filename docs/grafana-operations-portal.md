@@ -10,12 +10,16 @@ The Grafana operations portal is managed declaratively from source control.
 - Service telemetry ownership stays with the service module plus `src/roles/nixos/files/etc/nixos/modules/alloy.nix` and `src/roles/nixos/files/etc/nixos/modules/prometheus.nix`.
 
 For Grafana 13.3 and later, the declarative plugin list explicitly includes the
-packaged Loki, Prometheus and Tempo datasource plugins. Without them, Grafana's
-health endpoint can return success while datasource queries fail with `Plugin
-not registered`. Grafana 13.0 keeps the prior bundled-datasource configuration.
-During the 2026-12-21 upgrade, an isolated Grafana 13.3 fixture registered all
-three packaged plugins; live datasource verification is tracked in the
-[upgrade plan](nixos/26.11/habiki-upgrade-plan.md).
+packaged Loki, Prometheus, Tempo and Pyroscope datasource plugins. This nixpkgs
+revision does not package the Pyroscope datasource, so its official
+Grafana-signed Linux x86-64 13.0.11 archive is pinned by SHA-256; Grafana's
+catalog reports an update on 2026-12-02 and compatibility with Grafana 12.3+.
+Without the plugins, Grafana's health endpoint can return success while
+queries fail with `Plugin not registered`. Grafana 13.0 keeps the prior
+bundled-datasource configuration. During the 2026-12-21 upgrade, isolated
+Grafana 13.3 fixtures registered the plugins and the pinned Pyroscope plugin
+successfully queried Habiki's Pyroscope. Live datasource verification is
+tracked in the [upgrade plan](nixos/26.11/habiki-upgrade-plan.md).
 
 ## Tempo version compatibility
 
