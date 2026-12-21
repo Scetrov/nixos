@@ -1,6 +1,6 @@
 # Habiki: NixOS 26.05 → 26.11 upgrade plan
 
-**Status: plan only; not approved, rehearsed or deployed.** This covers the host OS upgrade and its effects on existing services, not unrelated application upgrades or a permanent backup service. All boxes are gates to complete, not claims of completed work. The operator supplies the maintenance window, backup destination, restore credentials, acceptable data-loss window (RPO), recovery-time objective (RTO), and go/no-go decision. Do not proceed if these are not agreed. Console access is available according to the operator; its practical recovery path still needs checking.
+**Status: operator approved the switch on 2026-12-21; not yet deployed or rehearsed.** This covers the host OS upgrade and its effects on existing services, not unrelated application upgrades or a permanent backup service. Unchecked boxes remain unverified, not claims of completion. The operator accepted a best-effort encrypted backup without restore testing; the Hermes and Forgejo mirror gaps are noted below. Console access is available according to the operator, but its practical recovery path remains untested.
 
 ## Baseline and scope
 
@@ -63,8 +63,106 @@ The executing agent records timestamp, command or test, expected versus actual r
 
 ## Evidence and decisions still required
 
-- Backup destination/tool, recovery credentials, RPO/RTO, service owners and any exclusions: **not decided**.
-- Inventory, fresh backups and isolated restore: **not performed**.
-- Target closure/input comparison and 26.11 compatibility review: **not performed** beyond the release-note observation above.
+### Candidate preparation — 2026-12-21
+
+- Habiki remains on 26.05.16147.048a61b1bf7f. A temporary candidate based on
+  `/nix/store/hb5z3q8kr5yz1j4vjyc6y4w04c8icq3n-nixos-26.11` evaluates against
+  26.11.3221.1fbe61b5b277. The candidate retains `system.stateVersion` 24.11 and
+  native PostgreSQL 16.16. The production channels and running system have not
+  been changed. The candidate is not a pinned deployment contract: other inputs
+  still come from Habiki's existing channels, and the normal deployment updates
+  channels again. The full build was stopped after causing high load on the
+  four-CPU production host, including with one Nix job and two cores. A build
+  completed successfully on Bullit using the evaluated derivation, with one Nix
+  job and two cores. Its output is
+  `/nix/store/wki0i1lg3113rgf7mb3mf08isky6fri5-nixos-system-habiki-26.11.3221.1fbe61b5b277`.
+  Bullit's indirect GC root at
+  `/home/scetrov/.local/state/nixos-candidates/habiki-26.11-3221-clean` retains it;
+  `habiki-26.11-3221-nixpkgs` in the same directory retains its pinned source.
+  This corrected build excludes an accidental temporary template sidecar that
+  changed Filebrowser's imported tool directory in the earlier candidate.
+  Temporary candidate and logs are under Habiki's `/tmp/habiki-2611-eval.0TkcTS`
+  and Bullit's `/tmp/habiki-bullit-build.pTjNtG`; routine cleanup may remove them.
+  The corrected output has not been copied to or activated on Habiki. A guarded
+  Ansible path now supports `nixos-rebuild switch --store-path` without refreshing
+  channels. It validates the durable inventory and target, copies and verifies
+  the closure and pinned nixpkgs, synchronizes the configuration, and refuses
+  to switch unless a fresh evaluation produces the exact reviewed output. It
+  then registers the 26.11 channel URL without updating the channel profile.
+  Component-only normal rebuilds refuse to use a stale 26.05 channel. The
+  automation has been tested with isolated fixtures and a refused real-host
+  check, not with an actual switch. A comparison of 142 live `/etc/nixos` files
+  against the candidate found no differences other than the intended ACME
+  change; the candidate ACME template matched the current local template.
+- Evaluation exposed the removed ACME `dnsPropagationCheck` option. The local
+  template change removes it, uses the appropriate lego 4/5 CLI flags and
+  retains the existing `ec256` certificate key type. Both the 26.05 and 26.11
+  configurations evaluate; the changes are not yet deployed. The configured
+  propagation wait deliberately replaces lego's DNS propagation checks.
+- The 26.11 release notes flag Podman 6 networking changes. Habiki currently
+  uses the netavark backend and SQLite database; its four rootful bridge
+  interfaces are `podman0` through `podman3`, with no running rootless
+  containers. DNS lookups between peers passed on all four current networks.
+  The 26.11 candidate enables Podman's DNS firewall integration on `podman+`
+  and permits TCP and UDP port 53 for that wildcard. This is configuration and
+  baseline evidence only: Podman 6 DNS, publishing and firewall behavior have
+  not been tested on the target system. ACME renewal and target application
+  behavior are also untested.
+- On 2026-12-21 the live native PostgreSQL 16 cluster's existing collation
+  mismatch was repaired: 41 affected Immich indexes were rebuilt concurrently,
+  then the `immich`, `postgres` and `template1` database versions and unused
+  mismatched named collations were refreshed. Recorded and installed versions
+  now match at 2.42, and no invalid indexes were reported. A fresh encrypted
+  pre-repair Immich logical dump is on Bullit's backup volume. The candidate
+  PostgreSQL package uses glibc 2.44 rather than the current 2.42: a disposable
+  local PostgreSQL 16 cluster using the candidate package reported an en_GB
+  collation version of 2.44. Expect to recheck and potentially repair the live
+  cluster's collation-dependent objects after the upgrade; do not refresh the
+  recorded version ahead of rebuilding affected objects.
+- Encrypted, best-effort service backups were taken to Bullit's
+  `/mnt/backups/habiki-2026-12-20`; they decrypt and list but have not been
+  restored. Hermes is incomplete, telemetry history was not captured, and the
+  operator accepted the noted Hermes anonymous-volume and Forgejo mirror issues.
+  This does not establish the complete inventory or restore evidence above.
+- The host reported `clamdscan.service` and `forgejo-mirrors.service` failed
+  before the candidate build. Neither was modified during preparation.
+
+### Guarded prebuilt switch
+
+The operator approved the switch on 2026-12-21. Habiki's durable
+`nixos_current_version` in `src/inventory.yml` is prepared as `26.11`; the guard
+refuses an extra-variable-only override. Until the switch, an ordinary Habiki
+deployment is blocked because its running release differs from inventory,
+unless an intentional version transition is explicitly confirmed.
+
+With the corrected candidate still GC-rooted on Bullit, the guarded invocation is:
+
+```bash
+./scripts/play.sh --habiki-prebuilt --limit habiki --tags nixos -- \
+  -e nixos_prebuilt_confirm=true \
+  -e nixos_prebuilt_system=/nix/store/wki0i1lg3113rgf7mb3mf08isky6fri5-nixos-system-habiki-26.11.3221.1fbe61b5b277 \
+  -e nixos_prebuilt_nixpkgs=/nix/store/hb5z3q8kr5yz1j4vjyc6y4w04c8icq3n-nixos-26.11/nixos
+```
+
+The wrapper suppresses OpenTofu-generated-secret refresh, and the prebuilt path
+skips unrelated secret/user, branding, enrollment, provisioning and blanket
+Podman restart tasks. The role still synchronizes `/etc/nixos`; if re-evaluation
+then detects drift, it stops before registering the channel or switching, but
+that synchronization has already occurred. On a successful comparison, it
+registers the 26.11 channel URL without refreshing the channel profile and
+activates the exact supplied closure. Until a normal full deployment refreshes
+the channel, normal component-only rebuilds are blocked if their effective
+nixpkgs release is stale. `--check` tests the early guard but does **not** copy
+or re-evaluate the candidate and is not an activation rehearsal.
+
+After switching, check container DNS and application health, then recheck
+PostgreSQL collations and rebuild affected indexes before refreshing any changed
+collation versions. Obtain separate approval for the switch and any required
+maintenance. The operator approved this switch; additional disruptive repair
+or rollback should follow the observed result and the operator's authorization.
+
+- Backup recovery credentials, RPO/RTO, service owners and complete exclusions: **not fully documented**.
+- Complete inventory and isolated restore: **not performed**.
+- Target closure/input comparison and compatibility review: **in progress**.
 - VM rehearsal, production upgrade, reboot and acceptance checks: **not performed**.
 - Independent console availability: **operator confirmed**; boot-menu and recovery operation remain **untested**.

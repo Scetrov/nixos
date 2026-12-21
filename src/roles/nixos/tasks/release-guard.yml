@@ -1,0 +1,12 @@
+---
+- name: Refuse an unconfirmed Habiki release transition
+  ansible.builtin.assert:
+    that:
+      - >-
+        (nixos_habiki_running_version.stdout | regex_search('^[0-9]{2}[.][0-9]{2}')) == (nixos_current_version | string)
+        or (nixos_prebuilt_system | default('') | length > 0)
+        or (nixos_allow_version_transition_confirm | default(false) | bool)
+    fail_msg: >-
+      Habiki's running NixOS release differs from inventory. Refusing an
+      implicit upgrade or downgrade; use the explicitly guarded prebuilt
+      workflow or separately approve an intentional version transition.

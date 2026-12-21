@@ -1,0 +1,155 @@
+---
+# One-time, guarded provisioning of the additional Bullit Hyper-V VHDX space.
+# Run only on Bullit after taking a recoverable host checkpoint:
+# ansible-playbook -i localhost, -c local src/bullit-backup-volume.yml --become
+- name: Provision Bullit backup volume
+  hosts: localhost
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Read machine identity
+      ansible.builtin.command: hostname
+      register: bullit_hostname
+      changed_when: false
+
+    - name: Read existing partition table
+      ansible.builtin.command: sfdisk --json /dev/sda
+      register: bullit_partition_json
+      changed_when: false
+
+    - name: Parse disk layout
+      ansible.builtin.set_fact:
+        bullit_table: "{{ (bullit_partition_json.stdout | from_json).partitiontable }}"
+
+    - name: Refuse unexpected disks or layouts
+      ansible.builtin.assert:
+        that:
+          - bullit_hostname.stdout == 'bullit'
+          - bullit_table.label == 'gpt'
+          - bullit_table.id | lower == '1809969a-feca-4aa8-ad39-09920fa997f3'
+          - bullit_table.sectorsize == 512
+          - bullit_table.partitions | length in [3, 4]
+          - bullit_table.partitions | length == 3 or (bullit_table.partitions | selectattr('node', 'equalto', '/dev/sda4') | selectattr('start', 'equalto', 1073741824) | selectattr('name', 'equalto', 'bullit-backups') | list | length == 1)
+          - bullit_table.partitions | selectattr('node', 'equalto', '/dev/sda1') | selectattr('start', 'equalto', 999424) | selectattr('size', 'equalto', 1041491968) | list | length == 1
+          - bullit_table.partitions | selectattr('node', 'equalto', '/dev/sda2') | selectattr('start', 'equalto', 1042491392) | selectattr('size', 'equalto', 31248384) | list | length == 1
+          - bullit_table.partitions | selectattr('node', 'equalto', '/dev/sda3') | selectattr('start', 'equalto', 2048) | selectattr('size', 'equalto', 997376) | list | length == 1
+
+    - name: Check target disk size
+      ansible.builtin.command: blockdev --getsz /dev/sda
+      register: bullit_disk_sectors
+      changed_when: false
+      failed_when: bullit_disk_sectors.stdout | int != 1572864000
+
+    - name: Refuse an existing backup label before creating the partition
+      ansible.builtin.stat:
+        path: /dev/disk/by-label/bullit-backups
+      register: bullit_existing_label
+      failed_when: bullit_existing_label.stat.exists
+      when: bullit_table.partitions | length == 3
+
+    - name: Create private partition table backup directory
+      ansible.builtin.file:
+        path: /var/lib/bullit-backup-volume
+        state: directory
+        mode: '0700'
+
+    - name: Preserve original partition table
+      ansible.builtin.shell: 'umask 077; sfdisk --dump /dev/sda > /var/lib/bullit-backup-volume/sda-before.sfdisk'
+      args:
+        creates: /var/lib/bullit-backup-volume/sda-before.sfdisk
+
+    - name: Add fourth partition without modifying existing partitions
+      ansible.builtin.command:
+        argv: [sfdisk, --append, --no-reread, /dev/sda]
+        stdin: 'start=1073741824, type=linux, name=bullit-backups'
+      when: bullit_table.partitions | length == 3
+
+    - name: Verify the updated GPT
+      ansible.builtin.command: sfdisk --verify /dev/sda
+      changed_when: false
+
+    - name: Check whether the kernel detected the new partition
+      ansible.builtin.stat:
+        path: /sys/class/block/sda4
+      register: bullit_kernel_partition
+
+    - name: Add only the new partition to the running kernel if necessary
+      ansible.builtin.command: partx --add --nr 4 /dev/sda
+      when: not bullit_kernel_partition.stat.exists
+
+    - name: Wait for device discovery
+      ansible.builtin.command: udevadm settle
+      changed_when: false
+
+    - name: Read any existing filesystem label
+      ansible.builtin.command: blkid -s LABEL -o value /dev/sda4
+      register: bullit_fs_label
+      changed_when: false
+      failed_when: bullit_fs_label.rc not in [0, 2] or (bullit_fs_label.rc == 0 and bullit_fs_label.stdout != 'bullit-backups')
+
+    - name: Verify unlabelled partition has no existing signatures
+      ansible.builtin.command: wipefs --noheadings --output TYPE /dev/sda4
+      register: bullit_signatures
+      changed_when: false
+      failed_when: bullit_signatures.stdout | trim | length > 0
+      when: bullit_fs_label.rc == 2
+
+    - name: Create backup filesystem
+      community.general.filesystem:
+        fstype: ext4
+        dev: /dev/sda4
+        opts: '-L bullit-backups'
+        force: false
+
+    - name: Wait for filesystem label
+      ansible.builtin.command: udevadm settle
+      changed_when: false
+
+    - name: Ensure the mount parent is traversable
+      ansible.builtin.file:
+        path: /mnt
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Create backup mount point
+      ansible.builtin.file:
+        path: /mnt/backups
+        state: directory
+        mode: '0700'
+
+    - name: Check any existing backup mount
+      ansible.builtin.command: findmnt --mountpoint /mnt/backups --noheadings --output SOURCE
+      register: bullit_existing_mount
+      changed_when: false
+      failed_when: bullit_existing_mount.rc not in [0, 1] or (bullit_existing_mount.rc == 0 and bullit_existing_mount.stdout != '/dev/sda4')
+
+    - name: Mount backup filesystem without modifying fstab
+      ansible.posix.mount:
+        path: /mnt/backups
+        src: /dev/disk/by-label/bullit-backups
+        fstype: ext4
+        state: ephemeral
+      when: bullit_existing_mount.rc == 1
+
+    - name: Restrict backup filesystem to the operator
+      ansible.builtin.file:
+        path: /mnt/backups
+        state: directory
+        owner: scetrov
+        group: users
+        mode: '0700'
+
+    - name: Install the declarative Bullit device configuration
+      ansible.builtin.copy:
+        src: roles/nixos/files/device-configuration/bullit.nix
+        dest: /etc/nixos/device-configuration.nix
+        owner: root
+        group: root
+        mode: '0644'
+      register: bullit_device_configuration
+
+    - name: Activate the persistent NixOS mount
+      ansible.builtin.command: nixos-rebuild switch
+      when: bullit_device_configuration.changed

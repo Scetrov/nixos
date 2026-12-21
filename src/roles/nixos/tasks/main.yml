@@ -1,6 +1,12 @@
 - name: Include NixOS pre-flight tasks
   ansible.builtin.include_tasks: preflight.yml
 
+- name: Prepare the verified prebuilt system
+  ansible.builtin.include_tasks: prebuilt-prepare.yml
+  when:
+    - nixos_prebuilt_system | default('') | length > 0
+    - not ansible_check_mode
+
 - name: Include Nix Channel tasks
   ansible.builtin.include_tasks: channel.yml
   when:
@@ -15,7 +21,9 @@
 - name: Deploy local Authentik branding
   tags: [authentik-branding]
   ansible.builtin.include_tasks: branding.yml
-  when: not (nixos_sui_maintenance_only | default(false) | bool)
+  when:
+    - not (nixos_sui_maintenance_only | default(false) | bool)
+    - nixos_prebuilt_system | default('') | length == 0
 
 - name: Include NixOS rebuild tasks
   ansible.builtin.include_tasks: rebuild.yml
@@ -25,12 +33,12 @@
 
 - name: Enroll Habiki in the Headscale tailnet
   ansible.builtin.include_tasks: headscale-enrolment.yml
-  when: not (nixos_miniflux_only | bool) and not (nixos_immich_only | bool) and not (nixos_forgejo_only | bool) and not (nixos_filebrowser_only | bool) and not (nixos_penpot_only | bool) and not (nixos_sui_maintenance_only | default(false) | bool)
+  when: not (nixos_miniflux_only | bool) and not (nixos_immich_only | bool) and not (nixos_forgejo_only | bool) and not (nixos_filebrowser_only | bool) and not (nixos_penpot_only | bool) and not (nixos_sui_maintenance_only | default(false) | bool) and (nixos_prebuilt_system | default('') | length == 0)
 
 - name: Provision Garage storage
   ansible.builtin.include_tasks: garage-provisioning.yml
-  when: not (nixos_miniflux_only | bool) and not (nixos_immich_only | bool) and not (nixos_forgejo_only | bool) and not (nixos_filebrowser_only | bool) and not (nixos_penpot_only | bool) and not (nixos_sui_maintenance_only | default(false) | bool)
+  when: not (nixos_miniflux_only | bool) and not (nixos_immich_only | bool) and not (nixos_forgejo_only | bool) and not (nixos_filebrowser_only | bool) and not (nixos_penpot_only | bool) and not (nixos_sui_maintenance_only | default(false) | bool) and (nixos_prebuilt_system | default('') | length == 0)
 
 - name: Include Podman Restarts
   ansible.builtin.include_tasks: podman.yml
-  when: not (nixos_miniflux_only | bool) and not (nixos_immich_only | bool) and not (nixos_forgejo_only | bool) and not (nixos_filebrowser_only | bool) and not (nixos_penpot_only | bool) and not (nixos_sui_maintenance_only | default(false) | bool)
+  when: not (nixos_miniflux_only | bool) and not (nixos_immich_only | bool) and not (nixos_forgejo_only | bool) and not (nixos_filebrowser_only | bool) and not (nixos_penpot_only | bool) and not (nixos_sui_maintenance_only | default(false) | bool) and (nixos_prebuilt_system | default('') | length == 0)

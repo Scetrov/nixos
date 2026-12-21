@@ -48,6 +48,8 @@ Options:
                                                 prior `scripts/tofu.sh` apply so generated outputs exist.
       --skip-generated-refresh
                          Skip pre-flight refresh of OpenTofu generated OIDC secrets.
+      --habiki-prebuilt  Guarded Habiki prebuilt-system workflow; requires --limit habiki
+                         and --tags nixos, and skips generated-secret refresh.
   -h, --help             Show this help message and exit
 
 Examples:
@@ -68,6 +70,7 @@ EOF
 LIMIT=""
 TAGS=""
 SKIP_GENERATED_REFRESH=false
+HABIKI_PREBUILT=false
 EXTRA_ARGS=()
 
 # Parse arguments
@@ -90,6 +93,11 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         --skip-generated-refresh)
+            SKIP_GENERATED_REFRESH=true
+            shift
+            ;;
+        --habiki-prebuilt)
+            HABIKI_PREBUILT=true
             SKIP_GENERATED_REFRESH=true
             shift
             ;;
@@ -119,6 +127,32 @@ has_tag() {
     done
     return 1
 }
+
+if [[ "$HABIKI_PREBUILT" == false ]]; then
+    for argument in "${EXTRA_ARGS[@]}"; do
+        case "$argument" in
+            *nixos_prebuilt_*)
+                echo "Error: prebuilt variables require --habiki-prebuilt." >&2
+                exit 1
+                ;;
+        esac
+    done
+fi
+
+if [[ "$HABIKI_PREBUILT" == true ]]; then
+    if [[ "$LIMIT" != "habiki" || "$TAGS" != "nixos" ]]; then
+        echo "Error: --habiki-prebuilt requires --limit habiki --tags nixos." >&2
+        exit 1
+    fi
+    for argument in "${EXTRA_ARGS[@]}"; do
+        case "$argument" in
+            --limit|--limit=*|-l|-l?*|--tags|--tags=*|-t|-t?*|--skip-tags|--skip-tags=*|--start-at-task|--start-at-task=*|-i|-i?*|--inventory|--inventory=*)
+                echo "Error: prebuilt target, tags and task selection cannot be overridden after --." >&2
+                exit 1
+                ;;
+        esac
+    done
+fi
 
 if has_tag penpot; then
     if [[ "$LIMIT" != "habiki" || "$TAGS" != "penpot" ]]; then
@@ -340,6 +374,10 @@ fi
 
 if [[ ${#EXTRA_ARGS[@]} -gt 0 ]]; then
     ANSIBLE_ARGS+=("${EXTRA_ARGS[@]}")
+fi
+
+if [[ "$HABIKI_PREBUILT" == true ]]; then
+    ANSIBLE_ARGS+=("--extra-vars" '{"nixos_prebuilt_requested":true,"nixos_prebuilt_wrapper_ack":true,"nixos_refresh_channels":false}')
 fi
 
 needs_generated_refresh() {

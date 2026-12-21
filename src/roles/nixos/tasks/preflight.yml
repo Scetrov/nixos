@@ -1,3 +1,18 @@
+- name: Validate prebuilt upgrade in the NixOS role
+  ansible.builtin.include_tasks: prebuilt-guard.yml
+  when: nixos_prebuilt_system | default('') | length > 0
+
+- name: Read Habiki's running NixOS version
+  ansible.builtin.command: nixos-version
+  register: nixos_habiki_running_version
+  changed_when: false
+  check_mode: false
+  when: inventory_hostname == 'habiki'
+
+- name: Validate the Habiki release transition
+  ansible.builtin.include_tasks: release-guard.yml
+  when: inventory_hostname == 'habiki'
+
 - name: Refuse to activate PG17 over unmigrated homelab databases
   become: true
   ansible.builtin.script:

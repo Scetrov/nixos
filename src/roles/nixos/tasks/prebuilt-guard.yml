@@ -1,0 +1,23 @@
+---
+# Run before any deployment role can alter the host. The durable inventory check
+# prevents an extra-var override from leaving the next deployment on 26.05.
+- name: Validate the explicitly approved Habiki prebuilt upgrade
+  tags: [always]
+  ansible.builtin.assert:
+    that:
+      - inventory_hostname == 'habiki'
+      - ansible_limit | default('') == 'habiki'
+      - ansible_run_tags | length == 1 and 'nixos' in ansible_run_tags
+      - nixos_prebuilt_confirm | default(false) | bool
+      - nixos_prebuilt_wrapper_ack | default(false) | bool
+      - nixos_current_version | string == '26.11'
+      - ((lookup('ansible.builtin.file', playbook_dir ~ '/inventory.yml') | from_yaml).all.hosts.habiki.nixos_current_version | string) == '26.11'
+      - not (nixos_refresh_channels | default(true) | bool)
+      - not (nixos_prebuild_before_switch | default(false) | bool)
+      - nixos_prebuilt_system | default('') is match('^/nix/store/[0-9a-z]{32}-nixos-system-habiki-26[.]11[.][a-zA-Z0-9.]+$')
+      - nixos_prebuilt_nixpkgs | default('') is match('^/nix/store/[0-9a-z]{32}-nixos-26[.]11/nixos$')
+    fail_msg: >-
+      Prebuilt upgrade requires --habiki-prebuilt --limit habiki --tags nixos,
+      explicit nixos_prebuilt_confirm=true, a Habiki 26.11 system and pinned 26.11
+      nixpkgs path, nixos_refresh_channels=false, and the durable Habiki
+      inventory version already set to 26.11. No deployment was started.

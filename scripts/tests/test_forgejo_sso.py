@@ -107,7 +107,8 @@ class DeploymentScopeTests(unittest.TestCase):
         for task in tasks:
             if task.get("ansible.builtin.include_tasks") in (
                     "channel.yml", "headscale-enrolment.yml", "garage-provisioning.yml", "podman.yml"):
-                self.assertIn("not (nixos_forgejo_only | bool)", task["when"])
+                conditions = task["when"] if isinstance(task["when"], list) else [task["when"]]
+                self.assertTrue(any("not (nixos_forgejo_only | bool)" in condition for condition in conditions))
         tasks = yaml.safe_load((role / "tasks/rebuild.yml").read_text())
         for task in tasks:
             if "Frontier Indexer" in task.get("name", ""):

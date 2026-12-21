@@ -15,6 +15,12 @@
 
   environment.systemPackages = [ pkgs.cloudflared ];
 
+  # Dedicated filesystem for backup staging; not independent of the host VHDX.
+  fileSystems."/mnt/backups" = {
+    device = "/dev/disk/by-label/bullit-backups";
+    fsType = "ext4";
+  };
+
   networking = {
     networkmanager = {
       enable = true;

@@ -1,0 +1,47 @@
+---
+# Inputs have already passed prebuilt-guard.yml. Copying into the Nix store does
+# not change the active system; verify the candidate on both ends before sync.
+- name: Verify the prebuilt system and pinned nixpkgs on Bullit
+  ansible.builtin.command:
+    argv:
+      - nix-store
+      - --verify-path
+      - "{{ item }}"
+  loop:
+    - "{{ nixos_prebuilt_system }}"
+    - "{{ nixos_prebuilt_nixpkgs | regex_replace('/nixos$', '') }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+
+- name: Copy the prebuilt system and pinned nixpkgs to Habiki
+  ansible.builtin.command:
+    argv:
+      - nix-copy-closure
+      - --to
+      - "{{ ansible_user }}@{{ ansible_host }}"
+      - "{{ nixos_prebuilt_system }}"
+      - "{{ nixos_prebuilt_nixpkgs | regex_replace('/nixos$', '') }}"
+  delegate_to: localhost
+  become: false
+  changed_when: true
+
+- name: Verify the copied prebuilt system on Habiki
+  ansible.builtin.command:
+    argv: [nix-store, --verify-path, "{{ nixos_prebuilt_system }}"]
+  become: true
+  changed_when: false
+
+- name: Read prebuilt system identity
+  ansible.builtin.slurp:
+    src: "{{ nixos_prebuilt_system }}/{{ item }}"
+  loop: [nixos-version, etc/hostname]
+  register: nixos_prebuilt_identity
+  become: true
+
+- name: Require a Habiki 26.11 system closure
+  ansible.builtin.assert:
+    that:
+      - (nixos_prebuilt_identity.results[0].content | b64decode | trim) is match('^26[.]11[.]')
+      - (nixos_prebuilt_identity.results[1].content | b64decode | trim) == 'habiki'
+    fail_msg: The supplied closure is not a Habiki NixOS 26.11 system.

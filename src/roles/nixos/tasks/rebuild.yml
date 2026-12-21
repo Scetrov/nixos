@@ -54,13 +54,90 @@
       - config.system.build.toplevel
       - --no-out-link
   changed_when: false
-  when: nixos_prebuild_before_switch | default(false) | bool
+  when:
+    - nixos_prebuild_before_switch | default(false) | bool
+    - nixos_prebuilt_system | default('') | length == 0
+
+# A component-only deployment can skip channel refresh. Do not let a stale
+# 26.05 channel silently rebuild a Habiki system that is meant to run 26.11.
+- name: Read effective Habiki nixpkgs version for a normal rebuild
+  become: true
+  ansible.builtin.command:
+    argv: [nix-instantiate, --eval, --strict, --expr, '(import <nixpkgs> {}).lib.version']
+  register: nixos_effective_nixpkgs_version
+  changed_when: false
+  check_mode: false
+  when:
+    - inventory_hostname == 'habiki'
+    - nixos_prebuilt_system | default('') | length == 0
+
+- name: Refuse a rebuild from the wrong Habiki channel
+  ansible.builtin.assert:
+    that:
+      - (nixos_effective_nixpkgs_version.stdout | regex_search('[0-9]{2}[.][0-9]{2}')) == (nixos_current_version | string)
+    fail_msg: >-
+      The effective Habiki nixpkgs channel does not match inventory. Refresh
+      the intended channel through the approved workflow before rebuilding.
+  when:
+    - inventory_hostname == 'habiki'
+    - nixos_prebuilt_system | default('') | length == 0
+
+- name: Evaluate the synced configuration against the pinned nixpkgs
+  become: true
+  ansible.builtin.command:
+    argv:
+      - nix-instantiate
+      - -I
+      - "nixpkgs={{ nixos_prebuilt_nixpkgs }}"
+      - -I
+      - nixos-config=/etc/nixos/configuration.nix
+      - <nixpkgs/nixos>
+      - -A
+      - system
+  register: nixos_prebuilt_derivation
+  changed_when: false
+  when:
+    - nixos_prebuilt_system | default('') | length > 0
+    - not ansible_check_mode
+
+- name: Resolve the synced configuration's system output
+  become: true
+  ansible.builtin.command:
+    argv: [nix-store, --query, --outputs, "{{ nixos_prebuilt_derivation.stdout | trim }}"]
+  register: nixos_prebuilt_evaluated_output
+  changed_when: false
+  when:
+    - nixos_prebuilt_system | default('') | length > 0
+    - not ansible_check_mode
+
+- name: Refuse to switch if synced configuration differs from the reviewed build
+  ansible.builtin.assert:
+    that:
+      - nixos_prebuilt_evaluated_output.stdout_lines | length == 1
+      - nixos_prebuilt_evaluated_output.stdout_lines[0] == nixos_prebuilt_system
+    fail_msg: >-
+      Synced configuration or its inputs differ from the reviewed prebuilt
+      system. The running system was not switched; review and rebuild first.
+  when:
+    - nixos_prebuilt_system | default('') | length > 0
+    - not ansible_check_mode
+
+# Register the new URL without refreshing any channel inputs. The next normal
+# full deployment will refresh it; component-only rebuilds are guarded above.
+- name: Register Habiki's 26.11 channel for future deployments
+  become: true
+  ansible.builtin.command:
+    argv: [nix-channel, --add, 'https://nixos.org/channels/nixos-26.11', nixos]
+  when:
+    - nixos_prebuilt_system | default('') | length > 0
+    - not ansible_check_mode
 
 - name: Apply NixOS configuration
   become: true
   environment:
     NIXOS_LABEL: "{{ clean_nixos_label }}"
-  command: nixos-rebuild switch
+  ansible.builtin.command:
+    argv: "{{ ['nixos-rebuild', 'switch'] + (['--store-path', nixos_prebuilt_system] if (nixos_prebuilt_system | default('') | length > 0) else []) }}"
   register: nixos_output
 
 # Blocky reads /etc/hosts into memory; a hosts-only NixOS change does not
@@ -73,6 +150,7 @@
   when:
     - not (nixos_sui_maintenance_only | default(false) | bool)
     - inventory_hostname == 'habiki'
+    - nixos_prebuilt_system | default('') | length == 0
     - (forgejo_enabled | default(false) | bool) or (miniflux_enabled | default(false) | bool)
     - not ansible_check_mode
 

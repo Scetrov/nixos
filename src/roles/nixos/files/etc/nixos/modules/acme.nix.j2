@@ -1,11 +1,16 @@
-{ config, ... }:
+{ config, lib, ... }:
 
+let
+  legacyLego = lib.versionOlder lib.version "26.11";
+in
 {
   age.secrets.cloudflare_dns_zone_api_key.file = /root/secrets/cloudflare_dns_zone_api_key.age;
   age.secrets.cloudflare_email.file = /root/secrets/cloudflare_email.age;
 
   security.acme.acceptTerms = true;
   security.acme.defaults.email = "{{ lets_encrypt_email }}";
+  # Keep the existing certificate key type across the 26.11 default change.
+  security.acme.defaults.keyType = "ec256";
   security.acme.certs."scetrov.live" = {
     dnsProvider = "cloudflare";
     dnsResolver = "1.1.1.1:53";
@@ -17,13 +22,12 @@
       "CLOUDFLARE_EMAIL_FILE" = config.age.secrets.cloudflare_email.path;
       "CLOUDFLARE_DNS_API_TOKEN_FILE" = config.age.secrets.cloudflare_dns_zone_api_key.path;
     };
-    dnsPropagationCheck = true;
-    # Use a fixed wait to allow Cloudflare to publish TXT records, query the
-    # specified recursive resolver (with port), and increase DNS query timeout.
+    # A fixed wait replaces lego's propagation checks while Cloudflare publishes TXT records.
+    # Use the specified recursive resolver and increase the DNS query timeout.
     extraLegoFlags = [
-      "--dns.propagation-wait=5m"
+      (if legacyLego then "--dns.propagation-wait=5m" else "--dns.propagation.wait=5m")
       "--dns.resolvers=1.1.1.1:53"
-      "--dns-timeout=120"
+      (if legacyLego then "--dns-timeout=120" else "--dns.timeout=120")
     ];
   };
 
@@ -36,11 +40,11 @@
       "CLOUDFLARE_EMAIL_FILE" = config.age.secrets.cloudflare_email.path;
       "CLOUDFLARE_DNS_API_TOKEN_FILE" = config.age.secrets.cloudflare_dns_zone_api_key.path;
     };
-    dnsPropagationCheck = true;
+    # As above, wait for Cloudflare rather than running propagation checks.
     extraLegoFlags = [
-      "--dns.propagation-wait=5m"
+      (if legacyLego then "--dns.propagation-wait=5m" else "--dns.propagation.wait=5m")
       "--dns.resolvers=1.1.1.1:53"
-      "--dns-timeout=120"
+      (if legacyLego then "--dns-timeout=120" else "--dns.timeout=120")
     ];
   };
 }

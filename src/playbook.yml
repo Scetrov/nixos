@@ -9,10 +9,16 @@
   vars_files:
     - secrets.yml
     - "{{ (lookup('env', 'PWD') + '/src/generated-secrets.yml') if (lookup('env', 'PWD') + '/src/generated-secrets.yml') is file else '/dev/null' }}"
+  pre_tasks:
+    - name: Validate prebuilt upgrade before deployment roles
+      ansible.builtin.include_tasks: roles/nixos/tasks/prebuilt-guard.yml
+      when: (nixos_prebuilt_requested | default(false) | bool) or (nixos_prebuilt_system | default('') | length > 0)
+      tags: [always]
   roles:
     - role: local-dns
       tags: [ 'never', 'local-dns' ]
     - role: secrets
+      when: nixos_prebuilt_system | default('') | length == 0
       tags: [ 'secrets', 'nixos', 'authentik', 'hermes', 'dependency-track', 'forgejo', 'miniflux', 'immich', 'penpot' ]
     - role: artcraft
       artcraft_enabled: "{{ inventory_hostname == 'habiki' }}"
@@ -25,6 +31,7 @@
     - role: authentik-config
       tags: [ 'authentik', 'hermes', 'dependency-track' ]
     - role: user-scetrov
+      when: nixos_prebuilt_system | default('') | length == 0
       tags: [ 'nixos', 'user' ]
     - role: dependency-track-config
       tags: [ 'dependency-track' ]
