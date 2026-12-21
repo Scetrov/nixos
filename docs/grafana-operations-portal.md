@@ -9,6 +9,14 @@ The Grafana operations portal is managed declaratively from source control.
 - Dashboard JSON lives in `terraform/dashboards` and is the source of truth for the operations portal catalog.
 - Service telemetry ownership stays with the service module plus `src/roles/nixos/files/etc/nixos/modules/alloy.nix` and `src/roles/nixos/files/etc/nixos/modules/prometheus.nix`.
 
+For Grafana 13.3 and later, the declarative plugin list explicitly includes the
+packaged Loki, Prometheus and Tempo datasource plugins. Without them, Grafana's
+health endpoint can return success while datasource queries fail with `Plugin
+not registered`. Grafana 13.0 keeps the prior bundled-datasource configuration.
+During the 2026-12-21 upgrade, an isolated Grafana 13.3 fixture registered all
+three packaged plugins; live datasource verification is tracked in the
+[upgrade plan](nixos/26.11/habiki-upgrade-plan.md).
+
 ## Tempo version compatibility
 
 `modules/tempo.nix` keeps the Tempo 2.x ingester/compactor configuration for

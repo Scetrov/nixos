@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 {
   age.secrets.grafana_authentik_client_id.file = /root/secrets/grafana_authentik_client_id.age;
@@ -29,12 +34,22 @@
 
   services.grafana = {
     enable = true;
-    declarativePlugins = with pkgs.grafanaPlugins; [
-      grafana-lokiexplore-app
-      grafana-metricsdrilldown-app
-      grafana-oncall-app
-      grafana-pyroscope-app
-    ];
+    declarativePlugins =
+      (with pkgs.grafanaPlugins; [
+        grafana-lokiexplore-app
+        grafana-metricsdrilldown-app
+        grafana-oncall-app
+        grafana-pyroscope-app
+      ])
+      # Grafana 13.3 packages the built-in datasource plugins separately.
+      ++ lib.optionals (lib.versionAtLeast config.services.grafana.package.version "13.3") (
+        with pkgs.grafanaPlugins;
+        [
+          loki
+          prometheus
+          tempo
+        ]
+      );
     settings = {
       analytics = {
         check_for_plugin_updates = false;

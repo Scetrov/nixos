@@ -41,6 +41,13 @@ repos:
         pass_filenames: false
         files: ^(src/(playbook\.yml|inventory\.yml|roles/nixos/tasks/(main|preflight|release-guard|prebuilt-guard|prebuilt-prepare|rebuild|sync|channel)\.yml|roles/nixos/files/etc/nixos/modules/acme\.nix\.j2)|scripts/(play\.sh|tests/test_(habiki_prebuilt_upgrade|acme_configuration)\.py)|tests/acme-eval\.nix)$
 
+      - id: grafana-datasource-plugins
+        name: Grafana datasource plugin configuration
+        entry: python3 -m unittest scripts.tests.test_grafana_datasource_plugins
+        language: system
+        pass_filenames: false
+        files: ^(src/roles/nixos/files/etc/nixos/modules/grafana\.nix|scripts/tests/test_grafana_datasource_plugins\.py|tests/grafana-eval\.nix)$
+
       - id: tempo-configuration
         name: Tempo major-version configuration
         entry: python3 -m unittest scripts.tests.test_tempo_configuration
