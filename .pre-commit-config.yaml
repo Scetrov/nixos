@@ -41,6 +41,13 @@ repos:
         pass_filenames: false
         files: ^(src/(playbook\.yml|inventory\.yml|roles/nixos/tasks/(main|preflight|release-guard|prebuilt-guard|prebuilt-prepare|rebuild|sync|channel)\.yml|roles/nixos/files/etc/nixos/modules/acme\.nix\.j2)|scripts/(play\.sh|tests/test_(habiki_prebuilt_upgrade|acme_configuration)\.py)|tests/acme-eval\.nix)$
 
+      - id: tempo-configuration
+        name: Tempo major-version configuration
+        entry: python3 -m unittest scripts.tests.test_tempo_configuration
+        language: system
+        pass_filenames: false
+        files: ^(src/roles/nixos/files/etc/nixos/modules/tempo\.nix|scripts/tests/test_tempo_configuration\.py|tests/tempo-eval\.nix)$
+
       - id: authentik-group-preservation
         name: Authentik blueprint group ownership
         entry: python3 -m unittest scripts.tests.test_authentik_group_preservation.BlueprintOwnershipTests

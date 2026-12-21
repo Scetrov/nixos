@@ -1,10 +1,10 @@
 # Habiki: NixOS 26.05 → 26.11 upgrade plan
 
-**Status: operator approved the switch on 2026-12-21; not yet deployed or rehearsed.** This covers the host OS upgrade and its effects on existing services, not unrelated application upgrades or a permanent backup service. Unchecked boxes remain unverified, not claims of completion. The operator accepted a best-effort encrypted backup without restore testing; the Hermes and Forgejo mirror gaps are noted below. Console access is available according to the operator, but its practical recovery path remains untested.
+**Status: 26.11 activated on 2026-12-21; switch reported failure because Tempo is down. A Tempo fix is prepared but not yet deployed. No reboot or VM rehearsal has been performed.** This covers the host OS upgrade and its effects on existing services, not unrelated application upgrades or a permanent backup service. Unchecked boxes remain unverified, not claims of completion. The operator accepted a best-effort encrypted backup without restore testing; the Hermes and Forgejo mirror gaps are noted below. Console access is available according to the operator, but its practical recovery path remains untested.
 
 ## Baseline and scope
 
-On 2026-12-20 a read-only check reported Habiki running `26.05.16147.048a61b1bf7f`, system profile `system-1219-link`, `systemctl is-system-running` = `running`, no failed units, and approximately 2.6 TB free on the root filesystem. These observations expire: recapture them before the change. The repository inventory sets Habiki to 26.05, x86, with install/state version 24.11. Fyne is already on 26.11. Do not change `system.stateVersion` merely to upgrade.
+On 2026-12-20 a read-only check reported Habiki running `26.05.16147.048a61b1bf7f`, system profile `system-1219-link`, `systemctl is-system-running` = `running`, no failed units, and approximately 2.6 TB free on the root filesystem. These observations expire: recapture them before the change. The repository inventory now sets Habiki to 26.11, x86, with install/state version 24.11. Fyne is already on 26.11. Do not change `system.stateVersion` merely to upgrade.
 
 Habiki owns shared DNS, Caddy, Authentik, PostgreSQL and OpenTofu state, Grafana/observability, and stateful applications. A NixOS switch affects the **whole** checked-out host configuration even when an Ansible tag is narrow. See [maintenance](../../maintenance.md), [Penpot](../../penpot.md), [Forgejo](../../forgejo.md), and [Grafana operations](../../grafana-operations-portal.md).
 
@@ -65,11 +65,14 @@ The executing agent records timestamp, command or test, expected versus actual r
 
 ### Candidate preparation — 2026-12-21
 
-- Habiki remains on 26.05.16147.048a61b1bf7f. A temporary candidate based on
+- Before activation Habiki ran 26.05.16147.048a61b1bf7f. A temporary candidate based on
   `/nix/store/hb5z3q8kr5yz1j4vjyc6y4w04c8icq3n-nixos-26.11` evaluates against
   26.11.3221.1fbe61b5b277. The candidate retains `system.stateVersion` 24.11 and
-  native PostgreSQL 16.16. The production channels and running system have not
-  been changed. The candidate is not a pinned deployment contract: other inputs
+  native PostgreSQL 16.16. The initial candidate was activated on 2026-12-21;
+  its switch reported failure because Tempo 3 rejected the old configuration.
+  The running generation is 26.11 but the booted generation is still 26.05.
+  The registered channel URL is 26.11; the existing channel profile has not
+  been refreshed. The candidate is not a pinned deployment contract: other inputs
   still come from Habiki's existing channels, and the normal deployment updates
   channels again. The full build was stopped after causing high load on the
   four-CPU production host, including with one Nix job and two cores. A build
@@ -83,21 +86,22 @@ The executing agent records timestamp, command or test, expected versus actual r
   changed Filebrowser's imported tool directory in the earlier candidate.
   Temporary candidate and logs are under Habiki's `/tmp/habiki-2611-eval.0TkcTS`
   and Bullit's `/tmp/habiki-bullit-build.pTjNtG`; routine cleanup may remove them.
-  The corrected output has not been copied to or activated on Habiki. A guarded
+  The corrected output was copied to and activated on Habiki. A guarded
   Ansible path now supports `nixos-rebuild switch --store-path` without refreshing
   channels. It validates the durable inventory and target, copies and verifies
   the closure and pinned nixpkgs, synchronizes the configuration, and refuses
   to switch unless a fresh evaluation produces the exact reviewed output. It
   then registers the 26.11 channel URL without updating the channel profile.
   Component-only normal rebuilds refuse to use a stale 26.05 channel. The
-  automation has been tested with isolated fixtures and a refused real-host
-  check, not with an actual switch. A comparison of 142 live `/etc/nixos` files
+  automation passed the real derivation-match check and switched to the reviewed
+  system, but the switch returned nonzero because Tempo failed. A comparison of
+  142 live `/etc/nixos` files
   against the candidate found no differences other than the intended ACME
   change; the candidate ACME template matched the current local template.
 - Evaluation exposed the removed ACME `dnsPropagationCheck` option. The local
   template change removes it, uses the appropriate lego 4/5 CLI flags and
   retains the existing `ec256` certificate key type. Both the 26.05 and 26.11
-  configurations evaluate; the changes are not yet deployed. The configured
+  configurations evaluate and the change was deployed. The configured
   propagation wait deliberately replaces lego's DNS propagation checks.
 - The 26.11 release notes flag Podman 6 networking changes. Habiki currently
   uses the netavark backend and SQLite database; its four rootful bridge
@@ -112,13 +116,10 @@ The executing agent records timestamp, command or test, expected versus actual r
   mismatch was repaired: 41 affected Immich indexes were rebuilt concurrently,
   then the `immich`, `postgres` and `template1` database versions and unused
   mismatched named collations were refreshed. Recorded and installed versions
-  now match at 2.42, and no invalid indexes were reported. A fresh encrypted
-  pre-repair Immich logical dump is on Bullit's backup volume. The candidate
-  PostgreSQL package uses glibc 2.44 rather than the current 2.42: a disposable
-  local PostgreSQL 16 cluster using the candidate package reported an en_GB
-  collation version of 2.44. Expect to recheck and potentially repair the live
-  cluster's collation-dependent objects after the upgrade; do not refresh the
-  recorded version ahead of rebuilding affected objects.
+  matched at 2.42. After activation with glibc 2.44, the same 41 indexes were
+  rebuilt again and the database versions and unused named collations were
+  refreshed to 2.44. No invalid indexes were reported. Fresh encrypted Immich
+  logical dumps from before each repair are on Bullit's backup volume.
 - Encrypted, best-effort service backups were taken to Bullit's
   `/mnt/backups/habiki-2026-12-20`; they decrypt and list but have not been
   restored. Hermes is incomplete, telemetry history was not captured, and the
@@ -130,17 +131,19 @@ The executing agent records timestamp, command or test, expected versus actual r
 ### Guarded prebuilt switch
 
 The operator approved the switch on 2026-12-21. Habiki's durable
-`nixos_current_version` in `src/inventory.yml` is prepared as `26.11`; the guard
-refuses an extra-variable-only override. Until the switch, an ordinary Habiki
-deployment is blocked because its running release differs from inventory,
-unless an intentional version transition is explicitly confirmed.
+`nixos_current_version` in `src/inventory.yml` is `26.11`; the guard refuses an
+extra-variable-only override. The initial switch activated 26.11 but failed
+because the Tempo 2 configuration is incompatible with Tempo 3. The corrected
+Tempo 3 candidate is GC-rooted at
+`/home/scetrov/.local/state/nixos-candidates/habiki-26.11-3221-tempo3` on Bullit;
+its configuration passed an isolated readiness, trace-ingestion and query test.
 
 With the corrected candidate still GC-rooted on Bullit, the guarded invocation is:
 
 ```bash
 ./scripts/play.sh --habiki-prebuilt --limit habiki --tags nixos -- \
   -e nixos_prebuilt_confirm=true \
-  -e nixos_prebuilt_system=/nix/store/wki0i1lg3113rgf7mb3mf08isky6fri5-nixos-system-habiki-26.11.3221.1fbe61b5b277 \
+  -e nixos_prebuilt_system=/nix/store/ix8hnzh24iqmmgkmw6a3nlgp0fa4fnzb-nixos-system-habiki-26.11.3221.1fbe61b5b277 \
   -e nixos_prebuilt_nixpkgs=/nix/store/hb5z3q8kr5yz1j4vjyc6y4w04c8icq3n-nixos-26.11/nixos
 ```
 
@@ -164,5 +167,5 @@ or rollback should follow the observed result and the operator's authorization.
 - Backup recovery credentials, RPO/RTO, service owners and complete exclusions: **not fully documented**.
 - Complete inventory and isolated restore: **not performed**.
 - Target closure/input comparison and compatibility review: **in progress**.
-- VM rehearsal, production upgrade, reboot and acceptance checks: **not performed**.
+- VM rehearsal, reboot and complete acceptance checks: **not performed**; the initial 26.11 activation reported a Tempo failure.
 - Independent console availability: **operator confirmed**; boot-menu and recovery operation remain **untested**.

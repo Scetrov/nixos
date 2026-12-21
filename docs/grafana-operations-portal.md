@@ -9,6 +9,21 @@ The Grafana operations portal is managed declaratively from source control.
 - Dashboard JSON lives in `terraform/dashboards` and is the source of truth for the operations portal catalog.
 - Service telemetry ownership stays with the service module plus `src/roles/nixos/files/etc/nixos/modules/alloy.nix` and `src/roles/nixos/files/etc/nixos/modules/prometheus.nix`.
 
+## Tempo version compatibility
+
+`modules/tempo.nix` keeps the Tempo 2.x ingester/compactor configuration for
+older packages and uses the Tempo 3.x monolithic backend scheduler, worker and
+live-store paths for newer packages. Both paths retain a seven-day block
+retention setting. Tempo 3's new state paths are under `/var/lib/tempo`, the
+NixOS service's writable state directory; the old ingester block size and
+flush-duration settings have no direct equivalent in the migration tool.
+
+During the 2026-12-21 Habiki upgrade, the initial Tempo 3 start failed because
+its old configuration contained removed 2.x fields. The corrected config
+passed Tempo's verification and an isolated synthetic trace ingestion/query
+test; the live repair and production trace verification are tracked in the
+[upgrade plan](nixos/26.11/habiki-upgrade-plan.md).
+
 ## Folder Structure
 
 - `Operations / Platform`: shared entrypoints and fleet-wide health dashboards.

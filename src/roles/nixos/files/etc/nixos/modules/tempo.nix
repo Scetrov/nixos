@@ -1,4 +1,4 @@
-{ ... }:
+{ lib, pkgs, ... }:
 
 {
   services.tempo = {
@@ -12,14 +12,6 @@
       distributor.receivers.otlp.protocols = {
         grpc.endpoint = "127.0.0.1:4317";
         http.endpoint = "127.0.0.1:4318";
-      };
-      ingester = {
-        max_block_bytes = 104857600;
-        max_block_duration = "5m";
-      };
-      compactor.compaction = {
-        block_retention = "168h";
-        compacted_block_retention = "1h";
       };
       metrics_generator = {
         registry.external_labels = {
@@ -38,6 +30,33 @@
         wal.path = "/var/lib/tempo/wal";
       };
       usage_report.reporting_enabled = false;
-    };
+    }
+    // (
+      if lib.versionOlder pkgs.tempo.version "3.0" then
+        {
+          ingester = {
+            max_block_bytes = 104857600;
+            max_block_duration = "5m";
+          };
+          compactor.compaction = {
+            block_retention = "168h";
+            compacted_block_retention = "1h";
+          };
+        }
+      else
+        {
+          # Tempo 3 replaces ingesters and the compactor with in-process backend
+          # scheduler/worker components in monolithic mode.
+          backend_scheduler = {
+            local_work_path = "/var/lib/tempo/backend-scheduler";
+            provider.compaction.compaction.block_retention = "168h";
+          };
+          backend_worker.compaction.block_retention = "168h";
+          live_store = {
+            shutdown_marker_dir = "/var/lib/tempo/live-store/shutdown-marker";
+            wal.path = "/var/lib/tempo/live-store/wal";
+          };
+        }
+    );
   };
 }
