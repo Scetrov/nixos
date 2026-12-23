@@ -89,6 +89,7 @@
         mode: '0644'
       loop:
         - {source: etc/nixos/modules/forgejo.nix, target: modules/forgejo.nix}
+        - {source: etc/nixos/modules/oidc-readiness.py, target: modules/oidc-readiness.py}
         - {source: etc/nixos/modules/forgejo-mirrors.nix, target: modules/forgejo-mirrors.nix}
         - {source: etc/nixos/modules/forgejo-mirrors.py, target: modules/forgejo-mirrors.py}
         - {source: etc/nixos/modules/alloy.nix, target: modules/alloy.nix}

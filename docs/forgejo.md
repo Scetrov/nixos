@@ -34,6 +34,12 @@ This single documented path sequences:
 3. The `nixos` role: rebuilds the host (Forgejo unit, Caddy route, source-scoped SSH rules), then restarts Habiki's Blocky to reload the updated `/etc/hosts` alias. A hosts-only change does not otherwise restart Blocky.
 4. Identity reconciliation: the `forgejo.service` `preStart` reconciles the native OIDC authentication source and owner administration *before* the web process starts, using the systemd credential files. There is no separate undocumented deployment step and no runner registration or first-login gate.
 
+Forgejo and File Browser use bounded, fail-closed OIDC discovery readiness checks.
+After the 2026-12-23 focused deployment both services ran successfully; delayed
+and unavailable providers were tested in isolation, not via a live cold boot.
+Browser authentication was not verified in that deployment. The operator accepted
+these verification gaps when closing #51.
+
 ### First deployment (identity prerequisites first)
 
 The generated Forgejo OIDC outputs do not exist until the shared Authentik

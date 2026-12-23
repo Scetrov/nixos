@@ -32,6 +32,17 @@ class FocusedDeployTests(unittest.TestCase):
             result = subprocess.run([str(ROOT / "scripts/play.sh"), *args], cwd=ROOT, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
 
+    def test_focused_play_copies_forgejo_oidc_readiness_dependency(self):
+        modules = ROOT / "src/roles/nixos/files/etc/nixos/modules"
+        self.assertIn("${./oidc-readiness.py}", (modules / "forgejo.nix").read_text())
+        self.assertTrue((modules / "oidc-readiness.py").is_file())
+        playbook = (ROOT / "src/forgejo-mirrors.yml").read_text()
+        copy_task = playbook.split("- name: Copy only approved Forgejo mirror NixOS files", 1)[1].split("- name:", 1)[0]
+        self.assertIn(
+            "{source: etc/nixos/modules/oidc-readiness.py, target: modules/oidc-readiness.py}",
+            copy_task,
+        )
+
     def test_focused_play_guards_imports_and_avoids_broad_roles(self):
         text = (ROOT / "src/forgejo-mirrors.yml").read_text()
         self.assertIn("c.reportOnly && !c.importApproved", text)

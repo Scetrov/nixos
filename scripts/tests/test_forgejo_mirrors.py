@@ -230,6 +230,24 @@ class ReconcileTests(unittest.TestCase):
             report = self.run_reconcile()
         self.assertGreater(report["errors"], 0)
 
+    def test_resolved_review_advances_last_success_without_reimport(self):
+        self.run_reconcile()
+        original = copy.deepcopy(self.state["sources"])
+        self.state["lastSuccess"] = 123
+        self.github.repos[0]["archived"] = True
+        report = self.run_reconcile()
+        self.assertEqual((report["errors"], report["reviews"]), (0, 1))
+        self.assertEqual(self.state["lastSuccess"], 123)
+
+        self.github.repos[0]["archived"] = False
+        report = self.run_reconcile()
+        self.assertEqual(self.statuses(report), ["healthy"])
+        self.assertEqual((report["errors"], report["reviews"]), (0, 0))
+        self.assertEqual(self.state["lastSuccess"], NOW)
+        self.assertEqual(self.state["sources"], original)
+        self.assertEqual(len(self.forgejo.posts), 1)
+        self.assertIn("forgejo_mirrors_reviews 0", mirrors.metrics(report, self.state, NOW))
+
     def test_uncertain_uncommitted_post_needs_review_not_blind_retry(self):
         self.forgejo.failure = "before"
         self.run_reconcile()

@@ -198,6 +198,7 @@ firewall port or dashboard was added.
 
 ```promql
 forgejo_mirrors_errors{job="forgejo-mirrors"} > 0
+forgejo_mirrors_reviews{job="forgejo-mirrors"} > 0
 forgejo_mirrors_repository_error{job="forgejo-mirrors"} > 0
 forgejo_mirrors_sync_age_seconds{job="forgejo-mirrors"}
 time() - forgejo_mirrors_last_run_timestamp_seconds{job="forgejo-mirrors"} > 10800
@@ -210,9 +211,15 @@ Loki: `{service="forgejo",unit="forgejo-mirrors.service"}` for discovery and
 for native LFS errors **and missing-object warnings**. Either result blocks
 acceptance, regardless of a recent Git timestamp; restore source objects or
 credentials and verify destination LFS bytes before declaring recovery.
-Last success advances only for a fully successful apply, not report-only. Monitor
-missing/stale last-run signals too: a process killed before publication cannot
-report its own failure. At the recorded 2026-10-22 acceptance, an explicitly
+Review statuses are separate from errors: a review-only run exits successfully
+without retrying, but preserves the previous last-success timestamp and requires
+operator investigation using the protected report. A concurrent operational error
+still causes a nonzero exit. Last success advances only for a fully successful
+apply with no reviews, not report-only. On 2026-12-23, one deployed run reported
+zero errors and three unresolved reviews. The operator accepted closing #49 with
+those reviews and two consecutive scheduled-run checks outstanding; closure does
+not approve any source or policy change. Monitor missing/stale last-run signals
+too: a process killed before publication cannot report its own failure. At the recorded 2026-10-22 acceptance, an explicitly
 approved one-second threshold test
 emitted 35 stale errors in Mimir and stale logs in Loki; restoring 10,800 seconds
 returned all 35 mirrors to healthy with zero errors. No Forgejo or Frontier

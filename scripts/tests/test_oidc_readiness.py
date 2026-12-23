@@ -146,6 +146,22 @@ class ReadinessTests(unittest.TestCase):
                 sleep.assert_not_called()
                 self.assertNotIn("secret", log.getvalue())
 
+    def test_rate_limit_retries_with_capped_backoff(self):
+        errors = [urllib.error.HTTPError("secret", 429, "secret", {}, None) for _ in range(5)]
+        with mock.patch.object(readiness.urllib.request, "urlopen", side_effect=errors + [response(DOCUMENT)]) as request, mock.patch.object(readiness.time, "sleep") as sleep, contextlib.redirect_stderr(io.StringIO()) as log:
+            self.assertTrue(readiness.wait_for_discovery(ISSUER))
+        self.assertEqual(sleep.call_args_list, [mock.call(n) for n in (1, 2, 4, 8, 8)])
+        self.assertEqual(request.call_args_list[0].args[0], ISSUER.rstrip("/") + "/.well-known/openid-configuration")
+        self.assertNotIn("secret", log.getvalue())
+
+    def test_invalid_required_endpoints_fail_without_retry(self):
+        for key in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
+            for value in (None, "http://identity.example/path", "https:///missing-host", 123):
+                with self.subTest(key=key, value=value), mock.patch.object(readiness.urllib.request, "urlopen", return_value=response({**DOCUMENT, key: value})), mock.patch.object(readiness.time, "sleep") as sleep, contextlib.redirect_stderr(io.StringIO()) as log:
+                    self.assertFalse(readiness.wait_for_discovery(ISSUER))
+                    sleep.assert_not_called()
+                    self.assertIn("invalid document", log.getvalue())
+
     def test_both_services_gate_their_start(self):
         modules = PATH.parent
         forgejo = (modules / "forgejo.nix").read_text()

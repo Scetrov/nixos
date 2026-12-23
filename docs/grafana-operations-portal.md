@@ -39,6 +39,40 @@ passed Tempo's verification and an isolated Alloy-to-Tempo synthetic trace
 ingestion/query test; the live repair and production trace verification are tracked in the
 [upgrade plan](nixos/26.11/habiki-upgrade-plan.md).
 
+### Tempo checks
+
+Run `python3 -m unittest scripts.tests.test_tempo_configuration -v` for the
+Nix-evaluated settings and Alloy wiring checks. Package verification is
+explicitly opt-in: `TEMPO_PACKAGE_VERIFY=1 python3 -m unittest
+scripts.tests.test_tempo_configuration -v` realizes the Tempo package selected
+by `<nixpkgs>`, checks that it matches the evaluated package, and runs its
+configuration verifier against both the evaluated configuration and an invalid
+control. This check targets Tempo 3; it skips on Tempo 2. Nix may download or
+build the package in the store.
+
+On Linux, `TEMPO_INTEGRATION=1 python3 -m unittest
+scripts.tests.test_tempo_integration -v` additionally starts that Tempo 3 package
+in a disposable user and network namespace, sends an OTLP/HTTP synthetic span,
+queries it, requests shutdown (forcing a stop after 15 seconds if necessary),
+restarts Tempo, and queries it again. It needs `unshare`,
+`ip`, enabled unprivileged user namespaces and Nix tooling. Tempo uses temporary
+state and an isolated loopback network; this does not deploy or contact host
+services. It checks direct Tempo ingestion and restart recovery, not Alloy,
+graceful shutdown, production data, retention over time, or a host deployment. Both opt-in checks
+are reported as skipped by default; failures to build, isolate, or verify are
+errors when selected.
+
+On 2026-12-23 a synthetic span sent through Habiki's Alloy OTLP endpoint was
+retrieved from Tempo before and after an approved Tempo restart. During replay,
+Tempo 3.1.1 logged that it removed a live-store WAL block whose metadata file
+was missing. The removed block's contents and any historical loss are unknown;
+the successful synthetic trace does not prove complete WAL recovery. Investigate
+recurrence without deleting WAL data or suppressing replay warnings. Upstream
+creates a block directory before writing metadata on a nonempty flush, but the
+cause of this particular missing file has not been established. The operator
+accepted this residual risk when closing #50; closure does not establish that
+all traces survived replay.
+
 ## Pyroscope internal gRPC
 
 Pyroscope 2's metastore and query-backend clients target its loopback gRPC
@@ -222,6 +256,8 @@ of authenticated database access or successful application setup.
 - **Status:** reviewed, accepted as host-specific hardware/link noise for now.
 - **Affected host/device:** `habiki`, root port `0000:00:1c.0` (`8086:9d15`) with child `0000:01:00.0` Intel Wireless 3165 (`8086:3165`).
 - **Decision:** no boot mitigation is applied in this change. The events are correctable Physical Layer `RxErr` messages with no fatal or non-fatal AER counters observed. Avoid fleet-wide `pci=noaer` because it would hide future hardware faults.
+- **2026-12-23 observation:** two consecutive 24-hour kernel-journal windows contained six and five `RxErr` lines respectively, with no matching wireless disconnect lines. Line counts are not necessarily distinct events, and absence of matching logs does not prove connectivity was unaffected. A vendor-page search result listed the installed firmware version as the latest for the identified model and revision, but direct access to the vendor support page returned HTTP 403, so this has not been independently verified. The separate DMAR warning remains unresolved. The operator accepted these
+hardware and firmware risks when closing #53; continue monitoring for symptoms.
 - **Revisit condition:** apply a host-specific, reversible boot mitigation only if the errors correlate with device malfunction, suspend/resume instability, or alert fatigue that cannot be addressed in dashboard/query treatment. Roll back by removing the host-specific kernel parameter and rebuilding `habiki`.
 
 ### Grafana resource-client warnings
