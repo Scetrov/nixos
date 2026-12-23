@@ -13,6 +13,9 @@
         http_listen_port = 8080;
       };
       ingester.ring.replication_factor = 1;
+      # Keep dashboard refresh bursts within the shared scheduler budget. The
+      # default 16 shards per aggregation can overflow the 100-request limit.
+      limits.query_sharding_total_shards = 4;
     };
   };
 

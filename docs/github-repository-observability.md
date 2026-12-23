@@ -161,6 +161,22 @@ render succeeded. The 25 GitHub tests, 43 AI-usage regression tests, changed-fil
 pre-commit checks and both Grafana schema checks passed. These are dated results;
 future runs and repository inclusion can change the counts.
 
+## Troubleshoot dashboard HTTP 429s
+
+If a panel reports Grafana status `500` with a downstream `429` and `too many
+outstanding requests`, check `mimir.service` in Loki for scheduler warnings. This
+is Mimir's shared query queue, not the GitHub App rate limit. Check
+`cortex_query_scheduler_queue_length` and the increase in
+`cortex_request_duration_seconds_count{route="prometheus_api_v1_query",status_code="429"}`
+around the failed refresh.
+
+On Habiki, Mimir defaults to four shards per shardable query instead of sixteen.
+For the 20 Repository Health queries, this reduced the observed work per refresh
+from 230 to 62 scheduler requests without changing the results or raising the
+100-request limit. This setting also affects other dashboards: after activation,
+refresh Repository Health and check for new 429s and regressions in query latency
+on dashboards that scan more series.
+
 ## Key metrics
 
 - `github_repository_info`
