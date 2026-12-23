@@ -79,6 +79,8 @@ in
       ];
       preStart = lib.mkAfter ''
         set +x
+        ${lib.getExe pkgs.python3} ${./oidc-readiness.py} \
+          https://identity.net.scetrov.live/application/o/forgejo/ || exit 1
         ${lib.getExe pkgs.python3} ${./forgejo-reconcile.py} \
           --binary ${lib.getExe config.services.forgejo.package} \
           --config ${config.services.forgejo.customDir}/conf/app.ini \

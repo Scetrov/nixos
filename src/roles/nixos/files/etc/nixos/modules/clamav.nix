@@ -1,4 +1,9 @@
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 let
   mutableScanDirectories = [
@@ -86,6 +91,20 @@ in
     };
 
     clamdscan.serviceConfig = {
+      ExecStart = lib.mkForce (
+        lib.escapeShellArgs (
+          [
+            "${pkgs.python3}/bin/python3"
+            "${./clamav-scan.py}"
+            "${config.services.clamav.package}/bin/clamdscan"
+            "--multiscan"
+            "--fdpass"
+            "--infected"
+            "--allmatch"
+          ]
+          ++ config.services.clamav.scanner.scanDirectories
+        )
+      );
       Nice = 10;
       IOSchedulingClass = "best-effort";
       IOSchedulingPriority = 7;

@@ -39,6 +39,7 @@ they are not fresh health checks or certification of untested clients.
   known locking and hardware-encoding limitations.
 - [Bullit remote desktop PKI](xrdp.md): private CA trust, unattended certificate renewal,
   targeted deployment and client enrollment.
+- [ClamAV](clamav.md): scheduled scan findings, incomplete coverage and follow-up.
 - [Maintenance](maintenance.md): dependency integrity/release policy, stateful
   upgrades and retained recovery assets, declarative Rust/Cargo tooling.
 - [Habiki NixOS 26.11 upgrade plan](nixos/26.11/habiki-upgrade-plan.md): backup, rehearsal, recovery and acceptance gates (not yet executed).
