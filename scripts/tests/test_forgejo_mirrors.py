@@ -193,7 +193,9 @@ class ReconcileTests(unittest.TestCase):
                     self.policies[0]["pattern"] = "nomatch"
                 else:
                     self.github.repos[0]["archived"] = True
-                self.assertGreater(self.run_reconcile()["errors"], 0)
+                report = self.run_reconcile()
+                self.assertEqual(report["errors"], 0)
+                self.assertGreater(report["reviews"], 0)
                 self.assertEqual(self.state["sources"], original)
                 self.assertEqual(len(self.forgejo.repos), 1)
                 self.assertEqual(len(self.forgejo.posts), 1)
@@ -206,6 +208,27 @@ class ReconcileTests(unittest.TestCase):
         self.assertEqual(self.statuses(self.run_reconcile()), ["healthy"])
         self.assertEqual(len(self.forgejo.posts), 1)
         self.assertIn("destinationId", self.state["sources"]["1"])
+
+    def test_persistent_reviews_do_not_mask_transient_failures(self):
+        self.run_reconcile()
+        original = copy.deepcopy(self.state["sources"])
+        self.github.repos[0]["archived"] = True
+        self.state["lastSuccess"] = 123
+        for _ in range(2):
+            report = self.run_reconcile()
+            self.assertIn("source_eligibility_review", self.statuses(report))
+            self.assertEqual((report["errors"], report["reviews"]), (0, 1))
+            self.assertEqual(self.state["lastSuccess"], 123)
+            self.assertIn("forgejo_mirrors_reviews 1", mirrors.metrics(report, self.state, NOW))
+        self.assertEqual(self.state["sources"], original)
+        self.assertEqual(len(self.forgejo.posts), 1)
+        self.github.repos.append(source(repo_id=2, name="other"))
+        with mock.patch.object(self.forgejo, "request", side_effect=mirrors.MirrorError("transport_failure")):
+            report = self.run_reconcile()
+        self.assertEqual((report["errors"], report["reviews"]), (1, 1))
+        with mock.patch.object(self.github, "request", side_effect=mirrors.MirrorError("transport_failure")):
+            report = self.run_reconcile()
+        self.assertGreater(report["errors"], 0)
 
     def test_uncertain_uncommitted_post_needs_review_not_blind_retry(self):
         self.forgejo.failure = "before"
@@ -280,6 +303,21 @@ class MainTests(unittest.TestCase):
             report = json.loads((root / "report.json").read_text())
             self.assertEqual(report["eligibleSizeKiB"], 42)
             self.assertNotIn(secret, output.getvalue() + (root / "ownership.json").read_text() + json.dumps(report))
+            github.repos[0]["name"] = "renamed"
+            for _ in range(2):
+                with mock.patch.dict(os.environ, {"CREDENTIALS_DIRECTORY": str(creds)}), \
+                        mock.patch("sys.argv", argv), mock.patch.object(mirrors, "API", side_effect=[github, forgejo]), \
+                        mock.patch.object(mirrors.time, "time", return_value=NOW), contextlib.redirect_stdout(output):
+                    self.assertEqual(mirrors.main(), 0)
+                report = json.loads((root / "report.json").read_text())
+                self.assertIn("source_lifecycle_review", [row["status"] for row in report["rows"]])
+                self.assertEqual((report["errors"], report["reviews"]), (0, 1))
+            self.assertNotIn("gh-Scetrov/repo", output.getvalue())
+            with mock.patch.dict(os.environ, {"CREDENTIALS_DIRECTORY": str(creds)}), \
+                    mock.patch("sys.argv", argv), mock.patch.object(mirrors, "API", side_effect=[github, forgejo]), \
+                    mock.patch.object(github, "request", side_effect=mirrors.MirrorError("transport_failure")), \
+                    contextlib.redirect_stdout(output):
+                self.assertEqual(mirrors.main(), 1)
             with (root / "lock").open("a") as lock, mock.patch("sys.argv", argv), contextlib.redirect_stdout(output):
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 self.assertEqual(mirrors.main(), 1)

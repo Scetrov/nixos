@@ -272,7 +272,9 @@ in
         ];
         preStart = lib.mkBefore ''
           ${pkgs.python3}/bin/python3 ${cfg.toolDirectory}/filebrowser_runtime.py \
-            --enrollments ${cfg.enrollmentsFile} --port ${toString cfg.port}
+            --enrollments ${cfg.enrollmentsFile} --port ${toString cfg.port} || exit 1
+          ${pkgs.python3}/bin/python3 ${./oidc-readiness.py} \
+            https://identity.net.scetrov.live/application/o/filebrowser/ || exit 1
         '';
         postStop = ''
           rm -f ${runtimeDir}/ready

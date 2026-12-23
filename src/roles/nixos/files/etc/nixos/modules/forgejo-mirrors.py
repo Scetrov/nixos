@@ -161,12 +161,15 @@ class Reconciler:
         self.report_only = config.get("reportOnly", True)
         self.rows = []
         self.errors = 0
+        self.reviews = 0
         self.sizes = {}
 
     def row(self, source, destination, status, **extra):
         row = {"source": source, "destination": destination, "status": status, **extra}
         self.rows.append(row)
-        if status not in ("excluded", "planned", "healthy", "created"):
+        if status.endswith("_review"):
+            self.reviews += 1
+        elif status not in ("excluded", "planned", "healthy", "created"):
             self.errors += 1
 
     def discover(self):
@@ -333,14 +336,14 @@ class Reconciler:
                 saved = self.state["sources"].get(key, {})
                 extra = {"ageSeconds": error.age} if error.age is not None else {}
                 self.row(source, saved.get("destination", destination), str(error), **extra)
-        if not self.errors and not self.report_only:
+        if not self.errors and not self.reviews and not self.report_only:
             self.state["lastSuccess"] = self.now
             self.save()
         for row in self.rows:
             key = str(row["source"].get("id", ""))
             if key in self.sizes:
                 row["sizeKiB"] = self.sizes[key]
-        return {"reportOnly": self.report_only, "errors": self.errors, "rows": self.rows,
+        return {"reportOnly": self.report_only, "errors": self.errors, "reviews": self.reviews, "rows": self.rows,
                 "eligibleSizeKiB": sum(self.sizes[key] for key, (_, _, reasons) in found.items() if not reasons),
                 "sizeCaveat": "GitHub reported size excludes unknown LFS, import workspace and growth overhead"}
 
@@ -349,6 +352,7 @@ def metrics(report, state, now):
     lines = [f"forgejo_mirrors_last_run_timestamp_seconds {now}",
              f"forgejo_mirrors_last_success_timestamp_seconds {state.get('lastSuccess', 0)}",
              f"forgejo_mirrors_errors {report['errors']}",
+             f"forgejo_mirrors_reviews {report.get('reviews', 0)}",
              f"forgejo_mirrors_report_only {int(report['reportOnly'])}"]
     for row in report["rows"]:
         # Only validated identifiers, not arbitrary upstream text, enter labels.
@@ -408,8 +412,8 @@ def main():
         print("Forgejo mirrors: fatal failure; sensitive diagnostics suppressed", file=sys.stderr)
         return 1
     for row in report["rows"]:
-        print(json.dumps({"destination": row["destination"], "status": row["status"]}))
-    print(json.dumps({"service": "forgejo-mirrors", "errors": report["errors"],
+        print(json.dumps({"status": row["status"]}))
+    print(json.dumps({"service": "forgejo-mirrors", "errors": report["errors"], "reviews": report["reviews"],
                       "repositories": len(report["rows"]), "reportOnly": report["reportOnly"]}))
     return int(bool(report["errors"]))
 
