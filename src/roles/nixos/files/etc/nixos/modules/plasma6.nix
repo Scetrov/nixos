@@ -12,6 +12,8 @@
   # Retain desktop and SSH-agent settings previously shared with XRDP.
   services.xserver.enable = true;
   programs.gnupg.agent.pinentryPackage = lib.mkForce pkgs.pinentry-qt;
+  # Pinentry disables Secret Service passphrase caching in KDE unless explicitly opted in.
+  systemd.user.services.gpg-agent.environment.PINENTRY_KDE_USE_WALLET = "1";
   services.gnome.gcr-ssh-agent.enable = false;
   security.pam.services.kwallet = {
     name = "kwallet";
