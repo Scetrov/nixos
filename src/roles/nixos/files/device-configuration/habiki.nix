@@ -10,6 +10,7 @@
     ./modules/dependency-track.nix
     ./modules/penpot.nix
     ./modules/forgejo.nix
+    ./modules/reapers-arsenal-sync.nix
     ./modules/grafana.nix
     ./modules/immich.nix
     ./modules/k6.nix
@@ -101,6 +102,13 @@
   scetrov.services.miniflux.enable = true;
   scetrov.services.miniflux.subscriptions.enable = true;
   scetrov.services.forgejo.enable = true;
+
+  scetrov.services.reapers-arsenal-sync = {
+    enable = true;
+    sourceAppId = 6368247;
+    destinationAppId = 6368307;
+    destinationId = 1509222301;
+  };
   # Approved public-only inventory; native LFS and its warning/recovery path verified.
   scetrov.services.forgejo.mirrors = {
     enable = true;

@@ -26,6 +26,7 @@ all:
       filebrowser_enabled: true
       forgejo_enabled: true
       forgejo_mirrors_enabled: true
+      reapers_arsenal_sync_enabled: true
       miniflux_enabled: true
       # Keep secret rendering enabled alongside the NixOS service.
       tinysurge_discord_enabled: true

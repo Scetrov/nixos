@@ -13,6 +13,8 @@ they are not fresh health checks or certification of untested clients.
   GitHub CLI and managed inference providers.
 - [Forgejo](forgejo.md) and [GitHub mirrors](forgejo-mirrors.md): private native
   OIDC/Git access, automatic browser entry, safe discovery and data preservation.
+- [Reapers Arsenal sync](reapers-arsenal-sync.md): one-way private `main` publication,
+  destination PR workflow and first-publication gates.
 - [Miniflux](miniflux.md): native runtime/database, subscriptions, audit provenance,
   additive sync and accepted verification limits.
 - [TinySurge Discord](tinysurge-discord.md): Miniflux-to-Discord bot, credentials and delivery caveats.

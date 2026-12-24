@@ -1,0 +1,41 @@
+# Reapers Arsenal contribution mirror
+
+**Active on Habiki.** The first publication on 2026-12-23 verified that the private destination had only `main`, no tags, Actions disabled and zero workflow runs. Both repositories' `main` matched the assessed commit exactly, so there were no new commits to scan on that run. The next scheduled run verified the same SHA without pushing. The maintainer confirmed historical font redistribution and notice requirements for this private audience. [Assessment #213](https://github.com/Scetrov/reapers-arsenal/issues/213) records the underlying risks. The agreed contribution workflow uses PRs in the organization, superseding the issue's instruction to open them upstream.
+
+## Publication contract
+
+Habiki runs `reapers-arsenal-sync.timer` every 15 minutes when enabled. The job copies only `refs/heads/main` and its reachable Git objects from `Scetrov/reapers-arsenal` to `frontier-reapers/reapers-arsenal`. This includes full ancestry, commit metadata and tracked files (including workflow definitions). It does not copy other refs, tags, issues, PRs, releases, Actions runs/artifacts, secrets, Git LFS payloads or submodule repositories. It never checks out or executes repository code.
+
+The source remains authoritative for `main`, CI/CD and releases. Contributors branch and open PRs in the organization repository. The BDFL reviews there and manually imports accepted work upstream; **do not merge PRs into the organization's `main`**. The next sync publishes what landed upstream. The job does not sync back or change contributor branches.
+
+Before pushing, the job checks that the source descends from the assessed SHA `569dbdd7abd4a5f246f413693a7aecb98b6aaa9f` and the last verified publication. Gitleaks checks introduced commit diffs (including merge resolutions) and messages, starting at the assessed SHA on first run. The source cannot supply scan exclusions. A scanner error or finding stops publication; raw findings stay out of the journal. This does not prove no secrets exist: Gitleaks is a pattern detector and does not inspect arbitrary binary data. Changes in recipient scope or visibility require reassessment.
+
+Both GitHub repositories must be private, independent repositories with the expected immutable IDs. The job checks that destination Actions is disabled, then pushes only a fast-forward (or initial creation). A divergent destination or a rewind/deletion after a verified publish blocks the job; there is no force push or automatic recovery. GitHub settings checks are not atomic with the push: keep Actions disabled and do not change visibility while the timer is active.
+
+## First publication
+
+1. Create or verify `frontier-reapers/reapers-arsenal` as a **private, standalone, empty** repository (no README or other seed commit), with `main` as its default branch once created. Label it non-authoritative and describe the org PR workflow. Record its numeric ID with `gh api repos/frontier-reapers/reapers-arsenal --jq .id`.
+2. Review effective org base permissions, repository teams, administrators and installed apps. Grant only the trusted audience access and keep write access limited to contributors who need it. Where the GitHub plan allows it, protect `main` from contributor writes, merges, rewrites and deletion while permitting the sync identity to fast-forward it. If the plan cannot protect a private branch (organization Free at assessment), contributors with write access can still write `main`; the sync only detects divergence, it cannot enforce access. Upgrade the plan or accept that limitation explicitly before granting write access.
+3. Disable GitHub Actions on the destination. Verify the destination has no production secrets, inherited credentials, deployment integrations or hooks that run on the imported code. Do not re-enable Actions on this copy.
+4. [Register two private GitHub Apps](#github-app-registration), each owned by the account or organization that owns its repository. Install each on **only** its repository. Record both numeric App IDs and store the generated private keys in the encrypted vault. No PATs or user authorization are used.
+5. Set `reapers_arsenal_sync_enabled: true` in Habiki's `src/inventory.yml` entry. In `src/roles/nixos/files/device-configuration/habiki.nix`, set `scetrov.services.reapers-arsenal-sync.enable = true` and configure its `destinationId`, `sourceAppId` and `destinationAppId`. Enable both gates together and deploy with `./scripts/play.sh --limit habiki --tags nixos`.
+6. Verify the timer and journal. If the timer hasn't fired, start `reapers-arsenal-sync.service` on Habiki. Compare the destination `main` SHA with the published SHA in the journal and upstream `main` (`gh api repos/OWNER/reapers-arsenal/git/ref/heads/main --jq .object.sha`). Verify the initial destination has no unrelated refs or workflow runs. Record first-publication acceptance separately from local tests.
+
+## GitHub App registration
+
+From each owner's **Settings → Developer settings → GitHub Apps**, [register a GitHub App](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app). Use the repository URL as its homepage. Select **Only on this account** (private). Disable the webhook and leave callback/setup URLs, events, account/organization permissions and user authorization unset.
+
+| App owner | Select only this repository on installation | Repository permissions | Vault key for private key PEM |
+| --- | --- | --- | --- |
+| `Scetrov` | `Scetrov/reapers-arsenal` | Contents: **Read-only** | `reapers_arsenal_sync_source_app_key` |
+| `frontier-reapers` | `frontier-reapers/reapers-arsenal` | Contents and Workflows: **Read and write**; Administration: **Read-only** | `reapers_arsenal_sync_destination_app_key` |
+
+Metadata read is implicit. Do not grant Issues, Pull requests or Actions permissions. Workflows write lets Git copy tracked workflow *files*. Administration read lets the service verify that Actions is off, not change it. In each App's settings, record the numeric **App ID** (not its Client ID), and generate one private key. On the **Install App** tab, choose **Only select repositories** and select the single repository from the table. The job discovers each installation itself; no installation IDs are needed in config.
+
+Use `ansible-vault edit src/secrets.yml` with the configured vault password to store the two downloaded PEMs as YAML literal blocks (`|`, with indented PEM lines). Don't paste them into chat or put them in commands, Nix or unencrypted Git files. Remove the local downloads once safely stored. Ansible renders the encrypted agenix files and systemd delivers the keys to the service. The service verifies the installation belongs to the configured App and mints [hour-long installation tokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app) scoped to the pinned repository ID and only the permissions in the table. Tokens aren't written to disk or logged.
+
+## Monitoring and recovery
+
+Inspect `systemctl list-timers reapers-arsenal-sync.timer` and `journalctl -u reapers-arsenal-sync.service`. The same logs are collected in Loki: `{job="systemd-journal", host="habiki", service="reapers-arsenal-sync"}`; `|= "blocked:"` isolates failures. `published` means a write was verified; `verified` means destination `main` already matched. The private systemd state directory holds the bare Git cache and `refs/sync/published` checkpoint; treat it as source code and do not delete it to bypass a block.
+
+If a job blocks, inspect sanitized status, verify access/Actions settings and compare the source and destination `main` refs. To rotate an App key, generate a replacement, update vault and redeploy, verify a clean run, then delete the old App key in GitHub. Investigate Gitleaks findings on trusted infrastructure, without putting matches into tickets or logs. Reconcile branch changes manually and deliberately; do not force-push or clear the checkpoint as routine recovery. To suspend, disable both gates and redeploy. In an emergency, suspend or uninstall the destination App to revoke its access; neither action removes code already published.

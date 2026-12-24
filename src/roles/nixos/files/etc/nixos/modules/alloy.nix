@@ -147,6 +147,13 @@
       }
 
       rule {
+        source_labels = ["__journal__systemd_unit"]
+        regex         = "reapers-arsenal-sync\\.service"
+        replacement   = "reapers-arsenal-sync"
+        target_label  = "service"
+      }
+
+      rule {
         source_labels = ["__journal_syslog_identifier"]
         target_label  = "syslog_identifier"
       }

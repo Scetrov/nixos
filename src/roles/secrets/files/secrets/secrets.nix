@@ -55,6 +55,8 @@ in
   "dtrack_db_password.age".publicKeys = users ++ systems;
   "dtrack_github_pat.age".publicKeys = users ++ systems;
   "github_sbom_collector_private_key.age".publicKeys = users ++ [ habiki ];
+  "reapers_arsenal_sync_source_app_key.age".publicKeys = users ++ [ habiki ];
+  "reapers_arsenal_sync_destination_app_key.age".publicKeys = users ++ [ habiki ];
   "sui_maintenance_gpg_signing_key.age".publicKeys = users ++ [ habiki ];
   "sui_maintenance_github_app_private_key.age".publicKeys = users ++ [ habiki ];
   "dtrack_sbom_collector_token.age".publicKeys = users ++ [ habiki ];
