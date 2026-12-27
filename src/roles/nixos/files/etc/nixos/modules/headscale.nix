@@ -39,11 +39,6 @@ in
     recordComment = "Managed by Habiki Headscale DDNS";
   };
 
-  # Habiki joins its own tailnet so private services can bind to a stable
-  # Headscale address. Its one-time enrolment is handled idempotently by the
-  # NixOS deployment role after tailscaled is available.
-  services.tailscale.enable = true;
-
   age.secrets.headscale_oidc_client_secret = {
     file = /root/secrets/headscale_oidc_client_secret.age;
     owner = "headscale";

@@ -23,6 +23,8 @@
     <agenix/modules/age.nix>
   ];
 
+  services.tailscale.enable = true;
+
   boot.loader.grub.enable = false;
   boot.loader.grub.configurationLimit = 10;
   boot.loader.generic-extlinux-compatible.enable = true;

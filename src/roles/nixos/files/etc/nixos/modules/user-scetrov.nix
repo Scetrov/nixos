@@ -62,7 +62,7 @@ in
         unstable.cargo-audit
         unstable.chezmoi
         unstable.cloudflared
-        unstable.devenv
+        # devenv removed: Nix 2.35 fails to compile against libgit2 2.0 APIs.
         unstable.dotnetCorePackages.sdk_10_0-bin
         unstable.gcx
         unstable.ghostty
