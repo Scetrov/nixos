@@ -21,11 +21,11 @@ terraform {
     }
     grafana = {
       source  = "grafana/grafana"
-      version = "5.2.0"
+      version = "5.3.0"
     }
     garage = {
       source  = "xenOs76/garage"
-      version = "0.1.1"
+      version = "0.2.0"
     }
   }
 }
