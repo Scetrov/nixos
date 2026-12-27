@@ -21,6 +21,7 @@ in
       nodejs_26
       osv-scanner
       pnpm
+      postgresql_17
       networkmanager-openvpn
       opentofu
       openvpn
