@@ -231,6 +231,36 @@ if [[ ${#TOFU_ARGS[@]} -eq 0 ]]; then
     TOFU_ARGS=(apply)
 fi
 
+# Full plans also refresh the private OnCall provider. Keep its SSH lifetime
+# separate from the generated-secret renderer, which installs its own EXIT trap.
+run_with_oncall_tunnel() (
+    local oncall_tunnel_dir oncall_control
+    oncall_tunnel_dir="$(mktemp -d /tmp/habiki-oncall.XXXXXX)"
+    oncall_control="$oncall_tunnel_dir/socket"
+    close_oncall_tunnel() {
+        ssh -S "$oncall_control" -O exit habiki >/dev/null 2>&1 || true
+        rmdir "$oncall_tunnel_dir"
+    }
+    trap close_oncall_tunnel EXIT
+    ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -S "$oncall_control" -M -fN \
+        -L 127.0.0.1:11808:127.0.0.1:18080 habiki
+    tofu -chdir="$TERRAFORM_DIR" "${TOFU_ARGS[@]}"
+)
+
+# Keep credentials out of debug logs and prevent provider/CLI overrides.
+case "${TOFU_ARGS[0]}" in
+    plan|apply)
+        # Never silently drop a caller's target or refresh-only restriction.
+        cli_args_var="TF_CLI_ARGS_${TOFU_ARGS[0]}"
+        if [[ "$HABIKI_ONCALL" == false && -n "${TF_CLI_ARGS:-}${!cli_args_var:-}" ]]; then
+            echo "Pass OpenTofu plan/apply options explicitly, not via TF_CLI_ARGS variables" >&2
+            exit 2
+        fi
+        unset TF_LOG TF_LOG_PATH TF_LOG_PROVIDER TF_LOG_CORE GRAFANA_ONCALL_ACCESS_TOKEN
+        unset TF_CLI_ARGS TF_CLI_ARGS_plan TF_CLI_ARGS_apply GRAFANA_URL
+        ;;
+esac
+
 # Keep command stdout machine-readable (e.g. output -raw) for Ansible callers.
 tofu -chdir="$TERRAFORM_DIR" init -reconfigure -upgrade >&2
 
@@ -272,20 +302,7 @@ for resource in plan.get("resource_changes", []):
             ;;
         *) echo "OnCall mode supports targeted plan and saved-plan apply only" >&2; exit 2 ;;
     esac
-    # The public ingress is SSO-protected; the native OSS API stays on loopback.
-    # Do not put either service's credential in SSH arguments or Terraform logs.
-    unset TF_LOG TF_LOG_PATH TF_LOG_PROVIDER TF_LOG_CORE GRAFANA_ONCALL_ACCESS_TOKEN
-    unset TF_CLI_ARGS TF_CLI_ARGS_plan TF_CLI_ARGS_apply GRAFANA_URL
-    oncall_tunnel_dir="$(mktemp -d /tmp/habiki-oncall.XXXXXX)"
-    oncall_control="$oncall_tunnel_dir/socket"
-    close_oncall_tunnel() {
-        ssh -S "$oncall_control" -O exit habiki >/dev/null 2>&1 || true
-        rmdir "$oncall_tunnel_dir"
-    }
-    trap close_oncall_tunnel EXIT
-    ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -S "$oncall_control" -M -fN \
-        -L 127.0.0.1:11808:127.0.0.1:18080 habiki
-    tofu -chdir="$TERRAFORM_DIR" "${TOFU_ARGS[@]}"
+    run_with_oncall_tunnel
     exit 0
 fi
 
@@ -295,8 +312,11 @@ case "${TOFU_ARGS[0]}" in
         ;;
 esac
 
-tofu -chdir="$TERRAFORM_DIR" "${TOFU_ARGS[@]}"
+case "${TOFU_ARGS[0]}" in
+    plan|apply) run_with_oncall_tunnel ;;
+    *) tofu -chdir="$TERRAFORM_DIR" "${TOFU_ARGS[@]}" ;;
+esac
 
-if [[ " ${TOFU_ARGS[*]} " == *" apply "* ]]; then
+if [[ "${TOFU_ARGS[0]}" == apply ]]; then
     refresh_generated_secrets
 fi

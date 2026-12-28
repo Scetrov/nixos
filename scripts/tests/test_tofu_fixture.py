@@ -106,9 +106,62 @@ class FixtureWrapperTests(unittest.TestCase):
         text = WRAPPER.read_text()
         oncall = text.split('if [[ "$HABIKI_ONCALL" == true ]]; then', 1)[1].split('\nfi\n', 1)[0]
         self.assertIn('plan -target=grafana_rule_group.sui_shadow', oncall)
-        self.assertIn('-M -fN', oncall)
-        self.assertIn('-L 127.0.0.1:11808:127.0.0.1:18080 habiki', oncall)
+        self.assertIn('run_with_oncall_tunnel', oncall)
         self.assertNotIn('prepare_garage_broker', oncall)
+
+    def test_oncall_tunnel_lifecycle(self):
+        # Exercise the production branches in an empty tree with no real state or credentials.
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            binary = home / 'bin'
+            binary.mkdir()
+            wrapper = binary / 'wrapper'
+            wrapper.write_text(WRAPPER.read_text())
+            (home / 'env').mkdir()
+            (home / 'env/grafana.env').write_text('GRAFANA_SERVICE_TOKEN=synthetic\n')
+            (binary / 'ansible-vault').write_text(
+                '#!/bin/sh\necho "authentik_api_token: synthetic"\n'
+                'echo "authentik_postgresql_password: synthetic"\n')
+            (binary / 'ssh').write_text('''#!/bin/sh
+case "$*" in
+  *"-O exit habiki") echo close >> "$HOME/events" ;;
+  *"ExitOnForwardFailure=yes"*"-M -fN -L 127.0.0.1:11808:127.0.0.1:18080 habiki")
+    echo open >> "$HOME/events"
+    exit "${SSH_RC:-0}" ;;
+  *) exit 99 ;;
+esac
+''')
+            (binary / 'tofu').write_text('''#!/bin/sh
+echo "$2" >> "$HOME/events"
+case "$2" in
+  plan|apply) test -z "$TF_LOG$GRAFANA_URL$GRAFANA_ONCALL_ACCESS_TOKEN" || exit 98
+              exit "${TOFU_RC:-0}" ;;
+  output) exit 73 ;;
+esac
+''')
+            for executable in binary.iterdir():
+                executable.chmod(0o700)
+            events = home / 'events'
+
+            def check(args, code, expected, **extra):
+                events.write_text('')
+                env = dict(HOME=directory, PATH=str(binary) + os.pathsep + os.environ['PATH'],
+                           TF_LOG='DEBUG', GRAFANA_URL='override', GRAFANA_ONCALL_ACCESS_TOKEN='override', **extra)
+                result = subprocess.run([wrapper, *args], env=env, capture_output=True, text=True, timeout=10)
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertEqual(events.read_text().splitlines(), expected.split())
+
+            check(['--', 'plan'], 0, 'init open plan close')
+            check(['--', 'plan'], 2, 'init open plan close', TOFU_RC='2')
+            check(['--', 'apply'], 1, 'init open apply close', TOFU_RC='1')
+            # Stop at output: successful apply must close SSH before refreshing secrets.
+            check([], 73, 'init open apply close output')
+            check(['--', 'apply'], 255, 'init open close', SSH_RC='255')
+            check(['--', 'apply'], 2, '', TF_CLI_ARGS_apply='-refresh-only')
+            check(['--', 'output'], 73, 'init output')
+            check(['--habiki-oncall', '--', 'plan'], 0, 'init open plan close')
+            check(['--habiki-oncall', '--', 'plan', '-destroy'], 2, 'init')
+            check(['--habiki-oncall', '--', 'apply', '-auto-approve'], 2, 'init')
 
     def test_production_symlink_cannot_escape_fixture_prefix(self):
         with tempfile.TemporaryDirectory(prefix=".passkey-test-", dir=ROOT / "terraform") as directory:
