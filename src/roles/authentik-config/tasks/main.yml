@@ -475,9 +475,9 @@
 
     # ── Look up managed OAuth scope mappings (provisioned by Blueprint) ────
     # ── Steady-state configuration via OpenTofu ─────────────────────────────
+    # The block condition selects Habiki. run_once would check only the first inventory host.
     - name: Apply Authentik steady-state configuration via OpenTofu
       delegate_to: localhost
-      run_once: true
       become: false
       ansible.builtin.command:
         argv:
@@ -492,7 +492,6 @@
 
     - name: Retrieve Grafana OnCall token from Tofu
       delegate_to: localhost
-      run_once: true
       become: false
       ansible.builtin.command:
         argv:
@@ -508,7 +507,6 @@
 
     - name: Set fact for Grafana OnCall token
       delegate_to: localhost
-      run_once: true
       ansible.builtin.set_fact:
         grafana_oncall_api_key: "{{ tofu_oncall_token.stdout }}"
       when: tofu_oncall_token is success
@@ -516,7 +514,6 @@
 
     - name: Generate OnCall Secret Key if not provided
       delegate_to: localhost
-      run_once: true
       ansible.builtin.set_fact:
         oncall_secret_key: "{{ lookup('password', '/dev/null chars=ascii_letters,digits length=64') }}"
       when: oncall_secret_key is not defined
