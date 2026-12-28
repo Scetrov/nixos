@@ -25,10 +25,10 @@ production behavior below.
 
 Verified/configured versions as of 2026-10-16:
 
-- Live Authentik API version: **2026.8.3** (authenticated version endpoint).
-- Configured Authentik image: `ghcr.io/goauthentik/server:2026.8.3@sha256:ab9b4e8cc4ab3f8d1198d2db6aeea66bafea1963b3f2843589e0d163f97d9849`.
+- Live Authentik API version: **2026.11.1** (authenticated version endpoint, verified 2026-12-28).
+- Configured Authentik image: `ghcr.io/goauthentik/server:2026.11.1@sha256:14657b22a2a406c7f33bf4884c6bef5ae69ac328fd9e8df183adccd9b28f1c9d`.
 - Configured PostgreSQL image: `docker.io/library/postgres:17-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24` (configuration pin, not a live database-version probe).
-- Authentik OpenTofu provider: **2026.8.0**.
+- Authentik OpenTofu provider: **2026.11.0**.
 
 Auth configuration is split across three layers:
 
@@ -74,6 +74,19 @@ https://identity.net.scetrov.live/if/flow/passkey-first-candidate/.
 Its neutral shared heading is **Sign in**, including on password fallback.
 The unchanged independent fallback is
 https://identity.net.scetrov.live/if/flow/default-authentication-flow/.
+
+### 2026.11 upgrade and recovery
+
+Before switching, verify the Base URL matches the public identity origin, review
+read-only role membership (now grants Admin UI access), and check for extra
+tenant schemas. See the [release notes](https://docs.goauthentik.io/releases/2026.11/).
+On Habiki, retain the root-only `/var/backups/authentik/pre-2026.11.1.*` backup
+with its checksums, prior system path, module, files and PostgreSQL dump. The dump
+was restored in an isolated PostgreSQL 17 container and user, application and
+migration counts matched. Password storage migrated in this release: do not
+roll back the image alone. Stop both writers, preserve post-upgrade data, then
+restore the matching Authentik database, files and previous configuration before
+starting the old server and worker. Do not restore other databases in the cluster.
 
 ### Ownership and settings preservation
 

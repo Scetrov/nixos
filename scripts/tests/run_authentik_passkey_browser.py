@@ -22,7 +22,7 @@ import uuid
 
 
 ROOT = Path(__file__).resolve().parents[2]
-AUTHENTIK = "ghcr.io/goauthentik/server:2026.8.3@sha256:ab9b4e8cc4ab3f8d1198d2db6aeea66bafea1963b3f2843589e0d163f97d9849"
+AUTHENTIK = "ghcr.io/goauthentik/server:2026.11.1@sha256:14657b22a2a406c7f33bf4884c6bef5ae69ac328fd9e8df183adccd9b28f1c9d"
 POSTGRES = "docker.io/library/postgres:17-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24"
 
 
@@ -116,7 +116,7 @@ def main():
         config = '''
 terraform {
   required_providers {
-    authentik = { source = "goauthentik/authentik", version = "2026.8.0" }
+    authentik = { source = "goauthentik/authentik", version = "2026.11.0" }
   }
 }
 variable "authentik_test_url" { type = string }

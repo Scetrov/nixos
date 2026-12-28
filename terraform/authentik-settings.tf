@@ -24,7 +24,9 @@ resource "authentik_system_settings" "default" {
     core_default_app_access                = true
     enterprise_audit_include_expanded_diff = false
     flows_continuous_login                 = false
-    flows_refresh_others                   = false
+    # The upgraded singleton retains this legacy flag even though the UI removed it.
+    flows_refresh_others    = false
+    rbac_custom_permissions = false
   })
 
   # Native tenant-wide footer: visible even when WebAuthn is cancelled or times
