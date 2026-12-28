@@ -1291,7 +1291,7 @@
       "id": 14,
       "type": "table",
       "title": "Issues and Main Failures by Repository",
-      "description": "Rolling issues created in 7 days (open or closed, excluding PRs), failing checks/status contexts on main's latest commit, and literal main presence. No main is not applicable and contributes zero failures; a zero is not proof that CI is configured. Unavailable or stale data is N/A, never a fabricated zero. Existing App visibility and repository inclusion policy apply.",
+      "description": "Currently open issues created in the last 7 days (excluding PRs), failing checks/status contexts on main's latest commit, and literal main presence. No main is not applicable and contributes zero failures; a zero is not proof that CI is configured. Unavailable or stale data is N/A, never a fabricated zero. Existing App visibility and repository inclusion policy apply.",
       "datasource": {
         "type": "prometheus",
         "uid": "mimir"
@@ -1310,7 +1310,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_join((max by (owner, repository) (github_repository_info{owner=~\"RichardSlater|Scetrov\"}) and on() (github_repository_observability_collection_success == 1) and on() ((time() - github_repository_observability_last_success_timestamp_seconds) <= (2 * github_repository_observability_collection_interval_seconds))), \"repo\", \"/\", \"owner\", \"repository\")",
+          "expr": "label_join((max by (owner, repository) (github_repository_info{owner=~\"RichardSlater|Scetrov|frontier-reapers\"}) and on() (github_repository_observability_collection_success == 1) and on() ((time() - github_repository_observability_last_success_timestamp_seconds) <= (2 * github_repository_observability_collection_interval_seconds))), \"repo\", \"/\", \"owner\", \"repository\")",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1322,7 +1322,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_join((github_repository_issues_created_last_7_days{owner=~\"RichardSlater|Scetrov\"} and on(owner, repository) (github_repository_signal_available{owner=~\"RichardSlater|Scetrov\",signal=\"issues\"} == 1) and on() (github_repository_observability_collection_success == 1) and on() ((time() - github_repository_observability_last_success_timestamp_seconds) <= (2 * github_repository_observability_collection_interval_seconds))), \"repo\", \"/\", \"owner\", \"repository\")",
+          "expr": "label_join((github_repository_open_issues_created_last_7_days{owner=~\"RichardSlater|Scetrov|frontier-reapers\"} and on(owner, repository) (github_repository_signal_available{owner=~\"RichardSlater|Scetrov|frontier-reapers\",signal=\"issues\"} == 1) and on() (github_repository_observability_collection_success == 1) and on() ((time() - github_repository_observability_last_success_timestamp_seconds) <= (2 * github_repository_observability_collection_interval_seconds))), \"repo\", \"/\", \"owner\", \"repository\")",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1334,7 +1334,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_join((github_repository_main_failing_statuses{owner=~\"RichardSlater|Scetrov\"} and on(owner, repository) (github_repository_signal_available{owner=~\"RichardSlater|Scetrov\",signal=\"main_statuses\"} == 1) and on() (github_repository_observability_collection_success == 1) and on() ((time() - github_repository_observability_last_success_timestamp_seconds) <= (2 * github_repository_observability_collection_interval_seconds))), \"repo\", \"/\", \"owner\", \"repository\")",
+          "expr": "label_join((github_repository_main_failing_statuses{owner=~\"RichardSlater|Scetrov|frontier-reapers\"} and on(owner, repository) (github_repository_signal_available{owner=~\"RichardSlater|Scetrov|frontier-reapers\",signal=\"main_statuses\"} == 1) and on() (github_repository_observability_collection_success == 1) and on() ((time() - github_repository_observability_last_success_timestamp_seconds) <= (2 * github_repository_observability_collection_interval_seconds))), \"repo\", \"/\", \"owner\", \"repository\")",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1346,7 +1346,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_join((github_repository_main_branch_present{owner=~\"RichardSlater|Scetrov\"} and on(owner, repository) (github_repository_signal_available{owner=~\"RichardSlater|Scetrov\",signal=\"main_statuses\"} == 1) and on() (github_repository_observability_collection_success == 1) and on() ((time() - github_repository_observability_last_success_timestamp_seconds) <= (2 * github_repository_observability_collection_interval_seconds))), \"repo\", \"/\", \"owner\", \"repository\")",
+          "expr": "label_join((github_repository_main_branch_present{owner=~\"RichardSlater|Scetrov|frontier-reapers\"} and on(owner, repository) (github_repository_signal_available{owner=~\"RichardSlater|Scetrov|frontier-reapers\",signal=\"main_statuses\"} == 1) and on() (github_repository_observability_collection_success == 1) and on() ((time() - github_repository_observability_last_success_timestamp_seconds) <= (2 * github_repository_observability_collection_interval_seconds))), \"repo\", \"/\", \"owner\", \"repository\")",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1385,7 +1385,7 @@
             },
             "renameByName": {
               "repo": "Repository",
-              "Value #B": "Issues 7d",
+              "Value #B": "Open Issues 7d",
               "Value #C": "Failing main",
               "Value #D": "Has main"
             }

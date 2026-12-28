@@ -200,7 +200,7 @@ class MainAndIssueDashboardTests(unittest.TestCase):
                          "github_repository_observability_collection_success == 1",
                          "github_repository_observability_last_success_timestamp_seconds",
                          "github_repository_observability_collection_interval_seconds",
-                         'count(count by (owner) (github_repository_info{owner=~"RichardSlater|Scetrov"})) == 2'):
+                         'count(count by (owner) (github_repository_info{owner=~"RichardSlater|Scetrov|frontier-reapers"})) == 3'):
             self.assertIn(fragment, expr)
         self.assertNotIn("or vector(0)", expr)
 
@@ -218,13 +218,14 @@ class MainAndIssueDashboardTests(unittest.TestCase):
             self.assertIn("github_repository_observability_collection_success == 1", target["expr"])
             self.assertIn("github_repository_observability_last_success_timestamp_seconds", target["expr"])
             self.assertIn('"repo", "/", "owner", "repository"', target["expr"])
-        self.assertIn("github_repository_issues_created_last_7_days", panel["targets"][1]["expr"])
+            self.assertIn('owner=~"RichardSlater|Scetrov|frontier-reapers"', target["expr"])
+        self.assertIn("github_repository_open_issues_created_last_7_days", panel["targets"][1]["expr"])
         self.assertIn('signal="issues"', panel["targets"][1]["expr"])
         self.assertIn("github_repository_main_failing_statuses", panel["targets"][2]["expr"])
         self.assertIn('signal="main_statuses"', panel["targets"][2]["expr"])
         self.assertIn("github_repository_main_branch_present", panel["targets"][3]["expr"])
         names = panel["transformations"][-1]["options"]["renameByName"]
-        self.assertEqual(names, {"repo": "Repository", "Value #B": "Issues 7d",
+        self.assertEqual(names, {"repo": "Repository", "Value #B": "Open Issues 7d",
                                  "Value #C": "Failing main", "Value #D": "Has main"})
 
     def test_both_dashboards_have_unique_ids_and_non_overlapping_layouts(self) -> None:

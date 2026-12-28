@@ -195,6 +195,7 @@
     owners = [
       "Scetrov"
       "RichardSlater"
+      "frontier-reapers"
     ];
     includeArchived = false;
     includeForks = false;

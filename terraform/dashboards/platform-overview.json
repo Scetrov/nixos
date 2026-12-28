@@ -2045,16 +2045,16 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "sum(github_repository_issues_created_last_7_days{owner=~\"RichardSlater|Scetrov\"}) and on() (min(github_repository_signal_available{owner=~\"RichardSlater|Scetrov\",signal=\"issues\"}) == 1) and on() (count(github_repository_issues_created_last_7_days{owner=~\"RichardSlater|Scetrov\"}) == count(github_repository_info{owner=~\"RichardSlater|Scetrov\"})) and on() (count(count by (owner) (github_repository_info{owner=~\"RichardSlater|Scetrov\"})) == 2) and on() (github_repository_observability_collection_success == 1) and on() ((time() - github_repository_observability_last_success_timestamp_seconds) <= (2 * github_repository_observability_collection_interval_seconds))",
+          "expr": "sum(github_repository_open_issues_created_last_7_days{owner=~\"RichardSlater|Scetrov|frontier-reapers\"}) and on() (min(github_repository_signal_available{owner=~\"RichardSlater|Scetrov|frontier-reapers\",signal=\"issues\"}) == 1) and on() (count(github_repository_open_issues_created_last_7_days{owner=~\"RichardSlater|Scetrov|frontier-reapers\"}) == count(github_repository_info{owner=~\"RichardSlater|Scetrov|frontier-reapers\"})) and on() (count(count by (owner) (github_repository_info{owner=~\"RichardSlater|Scetrov|frontier-reapers\"})) == 3) and on() (github_repository_observability_collection_success == 1) and on() ((time() - github_repository_observability_last_success_timestamp_seconds) <= (2 * github_repository_observability_collection_interval_seconds))",
           "instant": true,
           "range": false,
-          "legendFormat": "GitHub Issues 7d",
+          "legendFormat": "GitHub Open Issues 7d",
           "refId": "A"
         }
       ],
-      "title": "GitHub Issues 7d",
+      "title": "GitHub Open Issues 7d",
       "type": "stat",
-      "description": "Issues created in the last rolling 7 days across monitored RichardSlater and Scetrov repositories, by any author, including closed issues and excluding PRs. Uses the existing App visibility and fork/archive/exclusion policy. Refreshed every 15 minutes. N/A means incomplete owner/repository coverage or failed/stale collection."
+      "description": "Currently open issues created in the last 7 days across monitored RichardSlater, Scetrov and frontier-reapers repositories, by any author, excluding PRs. Uses the existing App visibility and fork/archive/exclusion policy. Refreshed every 15 minutes. N/A means incomplete owner/repository coverage or failed/stale collection."
     },
     {
       "datasource": {
@@ -2123,7 +2123,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "sum(github_repository_main_failing_statuses{owner=~\"RichardSlater|Scetrov\"}) and on() (min(github_repository_signal_available{owner=~\"RichardSlater|Scetrov\",signal=\"main_statuses\"}) == 1) and on() (count(github_repository_main_failing_statuses{owner=~\"RichardSlater|Scetrov\"}) == count(github_repository_info{owner=~\"RichardSlater|Scetrov\"})) and on() (count(count by (owner) (github_repository_info{owner=~\"RichardSlater|Scetrov\"})) == 2) and on() (github_repository_observability_collection_success == 1) and on() ((time() - github_repository_observability_last_success_timestamp_seconds) <= (2 * github_repository_observability_collection_interval_seconds))",
+          "expr": "sum(github_repository_main_failing_statuses{owner=~\"RichardSlater|Scetrov|frontier-reapers\"}) and on() (min(github_repository_signal_available{owner=~\"RichardSlater|Scetrov|frontier-reapers\",signal=\"main_statuses\"}) == 1) and on() (count(github_repository_main_failing_statuses{owner=~\"RichardSlater|Scetrov|frontier-reapers\"}) == count(github_repository_info{owner=~\"RichardSlater|Scetrov|frontier-reapers\"})) and on() (count(count by (owner) (github_repository_info{owner=~\"RichardSlater|Scetrov|frontier-reapers\"})) == 3) and on() (github_repository_observability_collection_success == 1) and on() ((time() - github_repository_observability_last_success_timestamp_seconds) <= (2 * github_repository_observability_collection_interval_seconds))",
           "instant": true,
           "range": false,
           "legendFormat": "GitHub Main Failures",
@@ -2132,7 +2132,7 @@
       ],
       "title": "GitHub Main Failures",
       "type": "stat",
-      "description": "Failing GitHub check runs and failure/error commit-status contexts on the latest commit of literal main across monitored RichardSlater and Scetrov repositories. Latest result per status context and per check app/name; pending, cancelled, skipped, neutral and stale checks do not count. Confirmed absent main contributes zero. N/A means incomplete coverage or failed/stale collection. Refreshed every 15 minutes."
+      "description": "Failing GitHub check runs and failure/error commit-status contexts on the latest commit of literal main across monitored RichardSlater, Scetrov and frontier-reapers repositories. Latest result per status context and per check app/name; pending, cancelled, skipped, neutral and stale checks do not count. Confirmed absent main contributes zero. N/A means incomplete coverage or failed/stale collection. Refreshed every 15 minutes."
     },
     {
       "id": 35,

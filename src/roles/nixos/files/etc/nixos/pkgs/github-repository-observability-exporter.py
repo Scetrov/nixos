@@ -249,8 +249,8 @@ class Collector:
             "# TYPE github_repository_signal_available gauge",
             "# HELP github_repository_open_pull_requests Open pull request count by repository.",
             "# TYPE github_repository_open_pull_requests gauge",
-            "# HELP github_repository_issues_created_last_7_days Issues created in the last seven days, open or closed, excluding pull requests.",
-            "# TYPE github_repository_issues_created_last_7_days gauge",
+            "# HELP github_repository_open_issues_created_last_7_days Currently open issues created in the last seven days, excluding pull requests.",
+            "# TYPE github_repository_open_issues_created_last_7_days gauge",
             "# HELP github_repository_main_failing_statuses Failing checks and commit-status contexts on main's current commit; zero when main is absent.",
             "# TYPE github_repository_main_failing_statuses gauge",
             "# HELP github_repository_main_branch_present Whether a literal main branch exists.",
@@ -335,7 +335,7 @@ class Collector:
         # GitHub's since filter uses UPDATED time, not creation time. Widen its
         # exclusive boundary by one second, then filter created_at locally.
         since = datetime.fromtimestamp(cutoff - 1, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        query = urlencode({"state": "all", "since": since, "sort": "created", "direction": "desc", "per_page": 100})
+        query = urlencode({"state": "open", "since": since, "sort": "created", "direction": "desc", "per_page": 100})
         try:
             issues = self.client.paged(f"/repos/{repo.owner}/{repo.name}/issues?{query}", token, require_list=True)
             numbers: set[int] = set()
@@ -344,6 +344,11 @@ class Collector:
                     raise ValueError("invalid issue row")
                 if "pull_request" in issue:
                     continue
+                state = issue.get("state")
+                if state == "closed":
+                    continue
+                if state != "open":
+                    raise ValueError("invalid issue state")
                 raw_created = issue.get("created_at")
                 if not isinstance(raw_created, str):
                     raise ValueError("missing issue creation time")
@@ -355,7 +360,7 @@ class Collector:
                     if isinstance(number, bool) or not isinstance(number, int) or number <= 0:
                         raise ValueError("invalid issue number")
                     numbers.add(number)
-            lines.append(f"github_repository_issues_created_last_7_days{labels(owner=repo.owner, repository=repo.name)} {len(numbers)}")
+            lines.append(f"github_repository_open_issues_created_last_7_days{labels(owner=repo.owner, repository=repo.name)} {len(numbers)}")
             self.safe_signal(lines, repo, "issues", "ok", 1)
         except HTTPError as error:
             self.safe_signal(lines, repo, "issues", f"http_{error.code}", 0)
