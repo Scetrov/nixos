@@ -426,7 +426,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_join(github_repository_open_pull_requests, \"repo\", \"/\", \"owner\", \"repository\")",
+          "expr": "label_join(github_repository_open_pull_requests > 0, \"repo\", \"/\", \"owner\", \"repository\")",
           "format": "table",
           "instant": true,
           "legendFormat": "Open PRs",
@@ -586,7 +586,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_join(sum by (owner, repository) (github_repository_dependabot_open_alerts{severity=\"critical\"}), \"repo\", \"/\", \"owner\", \"repository\")",
+          "expr": "label_join(sum by (owner, repository) (github_repository_dependabot_open_alerts{severity=\"critical\"}) and on (owner, repository) (sum by (owner, repository) (github_repository_dependabot_open_alerts) > 0), \"repo\", \"/\", \"owner\", \"repository\")",
           "format": "table",
           "instant": true,
           "legendFormat": "Critical",
@@ -599,7 +599,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_join(sum by (owner, repository) (github_repository_dependabot_open_alerts{severity=\"high\"}), \"repo\", \"/\", \"owner\", \"repository\")",
+          "expr": "label_join(sum by (owner, repository) (github_repository_dependabot_open_alerts{severity=\"high\"}) and on (owner, repository) (sum by (owner, repository) (github_repository_dependabot_open_alerts) > 0), \"repo\", \"/\", \"owner\", \"repository\")",
           "format": "table",
           "instant": true,
           "legendFormat": "High",
@@ -612,7 +612,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_join(sum by (owner, repository) (github_repository_dependabot_open_alerts{severity=\"medium\"}), \"repo\", \"/\", \"owner\", \"repository\")",
+          "expr": "label_join(sum by (owner, repository) (github_repository_dependabot_open_alerts{severity=\"medium\"}) and on (owner, repository) (sum by (owner, repository) (github_repository_dependabot_open_alerts) > 0), \"repo\", \"/\", \"owner\", \"repository\")",
           "format": "table",
           "instant": true,
           "legendFormat": "Medium",
@@ -625,7 +625,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_join(sum by (owner, repository) (github_repository_dependabot_open_alerts{severity=\"low\"}), \"repo\", \"/\", \"owner\", \"repository\")",
+          "expr": "label_join(sum by (owner, repository) (github_repository_dependabot_open_alerts{severity=\"low\"}) and on (owner, repository) (sum by (owner, repository) (github_repository_dependabot_open_alerts) > 0), \"repo\", \"/\", \"owner\", \"repository\")",
           "format": "table",
           "instant": true,
           "legendFormat": "Low",
@@ -638,7 +638,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_join(sum by (owner, repository) (github_repository_dependabot_open_alerts{severity=\"unknown\"}), \"repo\", \"/\", \"owner\", \"repository\")",
+          "expr": "label_join(sum by (owner, repository) (github_repository_dependabot_open_alerts{severity=\"unknown\"}) and on (owner, repository) (sum by (owner, repository) (github_repository_dependabot_open_alerts) > 0), \"repo\", \"/\", \"owner\", \"repository\")",
           "format": "table",
           "instant": true,
           "legendFormat": "Unknown",
@@ -947,7 +947,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_join(sum by (owner, repository) (github_repository_code_scanning_open_alerts{severity=\"critical\"}), \"repo\", \"/\", \"owner\", \"repository\")",
+          "expr": "label_join(sum by (owner, repository) (github_repository_code_scanning_open_alerts{severity=\"critical\"}) and on (owner, repository) (sum by (owner, repository) (github_repository_code_scanning_open_alerts) > 0), \"repo\", \"/\", \"owner\", \"repository\")",
           "format": "table",
           "instant": true,
           "legendFormat": "Critical",
@@ -960,7 +960,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_join(sum by (owner, repository) (github_repository_code_scanning_open_alerts{severity=\"high\"}), \"repo\", \"/\", \"owner\", \"repository\")",
+          "expr": "label_join(sum by (owner, repository) (github_repository_code_scanning_open_alerts{severity=\"high\"}) and on (owner, repository) (sum by (owner, repository) (github_repository_code_scanning_open_alerts) > 0), \"repo\", \"/\", \"owner\", \"repository\")",
           "format": "table",
           "instant": true,
           "legendFormat": "High",
@@ -973,7 +973,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_join(sum by (owner, repository) (github_repository_code_scanning_open_alerts{severity=\"medium\"}), \"repo\", \"/\", \"owner\", \"repository\")",
+          "expr": "label_join(sum by (owner, repository) (github_repository_code_scanning_open_alerts{severity=\"medium\"}) and on (owner, repository) (sum by (owner, repository) (github_repository_code_scanning_open_alerts) > 0), \"repo\", \"/\", \"owner\", \"repository\")",
           "format": "table",
           "instant": true,
           "legendFormat": "Medium",
@@ -986,7 +986,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_join(sum by (owner, repository) (github_repository_code_scanning_open_alerts{severity=\"low\"}), \"repo\", \"/\", \"owner\", \"repository\")",
+          "expr": "label_join(sum by (owner, repository) (github_repository_code_scanning_open_alerts{severity=\"low\"}) and on (owner, repository) (sum by (owner, repository) (github_repository_code_scanning_open_alerts) > 0), \"repo\", \"/\", \"owner\", \"repository\")",
           "format": "table",
           "instant": true,
           "legendFormat": "Low",
@@ -999,7 +999,7 @@
             "uid": "mimir"
           },
           "editorMode": "code",
-          "expr": "label_join(sum by (owner, repository) (github_repository_code_scanning_open_alerts{severity=\"unknown\"}), \"repo\", \"/\", \"owner\", \"repository\")",
+          "expr": "label_join(sum by (owner, repository) (github_repository_code_scanning_open_alerts{severity=\"unknown\"}) and on (owner, repository) (sum by (owner, repository) (github_repository_code_scanning_open_alerts) > 0), \"repo\", \"/\", \"owner\", \"repository\")",
           "format": "table",
           "instant": true,
           "legendFormat": "Unknown",
